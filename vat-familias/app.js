@@ -33,6 +33,16 @@ function isOfflineError(err){
   return !navigator.onLine || msg.includes('fetch') || msg.includes('network') || msg.includes('failed to fetch');
 }
 
+function authReturnUrl(){
+  const u=new URL(location.href);
+  u.hash='';
+  u.search='';
+  if(!u.pathname.endsWith('index.html')){
+    u.pathname=u.pathname.replace(/\/$/,'')+'/index.html';
+  }
+  return u.href;
+}
+
 const EVIDENCE_DB='vat_familias_offline_v1';
 const EVIDENCE_STORE='pending_evidence';
 
@@ -230,6 +240,12 @@ function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;',
 
 qs('#btnStart').onclick=()=>show('account');
 qs('#btnLogin').onclick=()=>show('login');
+qs('#btnForgotPassword')?.addEventListener('click',()=>{
+  const loginEmail=qs('#loginEmail')?.value.trim()||'';
+  if(loginEmail)qs('#recoveryEmail').value=loginEmail;
+  qs('#recoverySent')?.classList.add('hidden');
+  show('recovery');
+});
 qs('#btnDiagnostics')?.addEventListener('click',()=>show('diagnostics'));
 qs('#btnPrivacyFromAccount')?.addEventListener('click',()=>show('privacy'));
 qs('#btnPrivacyAcceptReturn')?.addEventListener('click',()=>show('account'));
@@ -283,6 +299,53 @@ qs('#loginForm').onsubmit=async e=>{
     toast(err.message||'No fue posible iniciar sesión');
   }
 };
+
+
+qs('#recoveryForm')?.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const email=qs('#recoveryEmail').value.trim();
+  if(!email){toast('Escribe el correo de tu cuenta');return}
+  if(!sb){toast('No hay conexión con el servicio de cuentas');return}
+  const btn=qs('#btnSendRecovery');
+  btn.disabled=true;
+  try{
+    const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:authReturnUrl()});
+    if(error)throw error;
+    qs('#recoverySent')?.classList.remove('hidden');
+    toast('Te enviamos el enlace de recuperación');
+  }catch(err){
+    console.warn('Recuperación de contraseña',err);
+    toast(err?.message||'No fue posible enviar el correo de recuperación');
+  }finally{
+    btn.disabled=false;
+  }
+});
+
+qs('#resetPasswordForm')?.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const password=qs('#newPassword').value;
+  const confirmPassword=qs('#confirmNewPassword').value;
+  if(password.length<8){toast('Usa una contraseña de al menos 8 caracteres');return}
+  if(password!==confirmPassword){toast('Las contraseñas no coinciden');return}
+  const btn=qs('#btnUpdatePassword');
+  btn.disabled=true;
+  try{
+    const {data:{session:currentRecoverySession}}=await sb.auth.getSession();
+    if(!currentRecoverySession)throw new Error('El enlace de recuperación ya no es válido. Solicita uno nuevo.');
+    const {error}=await sb.auth.updateUser({password});
+    if(error)throw error;
+    await sb.auth.signOut();
+    session=null;familyAccountId=null;backendReady=false;
+    e.target.reset();
+    show('login');
+    toast('Contraseña actualizada. Ya puedes iniciar sesión.');
+  }catch(err){
+    console.warn('Cambio de contraseña',err);
+    toast(err?.message||'No fue posible cambiar la contraseña');
+  }finally{
+    btn.disabled=false;
+  }
+});
 
 qs('#memberForm').onsubmit=async e=>{
   e.preventDefault();
@@ -813,7 +876,7 @@ async function registerFamilyAccount(name,phone,familyName,email,password){
     password,
     options:{
       data:{display_name:name,family_name:familyName||''},
-      emailRedirectTo:new URL('index.html',location.href).href
+      emailRedirectTo:authReturnUrl()
     }
   });
   if(error)throw error;
@@ -966,6 +1029,18 @@ async function logoutFamily(){
   if(sb)await sb.auth.signOut();
   session=null;familyAccountId=null;backendReady=false;
   state=defaultState();currentMemberId=null;save();show('welcome');
+}
+
+
+if(sb){
+  sb.auth.onAuthStateChange((event,newSession)=>{
+    session=newSession||session;
+    if(event==='PASSWORD_RECOVERY'){
+      session=newSession||session;
+      show('resetPassword');
+      toast('Enlace válido. Crea una contraseña nueva.');
+    }
+  });
 }
 
 (async function bootBackend(){
