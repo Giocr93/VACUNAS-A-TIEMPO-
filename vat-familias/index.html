@@ -97,9 +97,49 @@
             <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
           </label>
           <button class="primary full" type="submit">Entrar a mi cuenta</button>
+          <button id="btnForgotPassword" class="ghost full" type="button">¿Olvidaste tu contraseña?</button>
         </form>
         <div class="notice">
           <strong>¿No tienes cuenta?</strong> Regresa y elige “Crear mi cuenta familiar”.
+        </div>
+      </div>
+    </section>
+
+
+    <section id="viewRecovery" class="view">
+      <div class="card">
+        <button class="back" data-back="login" type="button">← Iniciar sesión</button>
+        <p class="eyebrow">RECUPERAR ACCESO</p>
+        <h2>Recuperar contraseña</h2>
+        <p class="muted">Escribe el correo con el que creaste tu cuenta familiar. Te enviaremos un enlace para crear una contraseña nueva.</p>
+        <form id="recoveryForm" class="form-grid">
+          <label>Correo
+            <input id="recoveryEmail" type="email" autocomplete="email" placeholder="correo@ejemplo.com" required>
+          </label>
+          <button id="btnSendRecovery" class="primary full" type="submit">Enviar enlace de recuperación</button>
+        </form>
+        <div id="recoverySent" class="notice hidden">
+          <strong>Correo enviado.</strong> Revisa tu bandeja de entrada y también Spam/Correo no deseado. El enlace de recuperación te devolverá a VAT Familias.
+        </div>
+      </div>
+    </section>
+
+    <section id="viewResetPassword" class="view">
+      <div class="card">
+        <p class="eyebrow">NUEVA CONTRASEÑA</p>
+        <h2>Crea una contraseña nueva</h2>
+        <p class="muted">Este enlace de recuperación es temporal. Escribe dos veces la nueva contraseña para confirmar.</p>
+        <form id="resetPasswordForm" class="form-grid">
+          <label>Nueva contraseña
+            <input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo 8 caracteres" required>
+          </label>
+          <label>Confirmar contraseña
+            <input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Repite la contraseña" required>
+          </label>
+          <button id="btnUpdatePassword" class="primary full" type="submit">Guardar nueva contraseña</button>
+        </form>
+        <div class="notice">
+          Si este enlace ya venció, vuelve a “¿Olvidaste tu contraseña?” y solicita uno nuevo.
         </div>
       </div>
     </section>
