@@ -10,3 +10,5 @@
 .top-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .secondary{background:#fff!important;color:#0f766e!important;border:1px solid #0f766e!important}
 .small{font-size:12px}
+
+.actions .promote{background:#e7f3ff;color:#15558a;border-color:#9ec7eb}.incorporated-badge{display:inline-flex;align-items:center;padding:9px 11px;border-radius:12px;background:#e8f5ec;color:#1e6a35;font-weight:800;font-size:12px}
