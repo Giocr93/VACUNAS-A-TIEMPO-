@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#0f766e">
   <title>Vacunas a Tiempo · Familias</title>
   <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -40,6 +42,7 @@
           <button id="btnLinkExisting" class="ghost" type="button">Vincular una cartilla existente con QR</button>
         </div>
         <p class="muted small-text">No necesitas QR para crear una cuenta familiar ni para iniciar sesión.</p>
+        <button id="btnDiagnostics" class="ghost full" type="button">🧪 Comprobar este dispositivo</button>
         <div class="professional-entry">
           <span>¿Eres personal de salud?</span>
           <a href="https://vacunasatiempo.netlify.app/" rel="noopener">Entrar a Vacunas a Tiempo Profesional →</a>
@@ -72,8 +75,10 @@
           </label>
           <label class="check">
             <input id="accountConsent" type="checkbox" required>
-            <span>Acepto usar VAT Familias para organizar información de vacunación familiar.</span>
+            <span>Acepto el tratamiento de los datos de vacunación del menor/dependiente bajo mi cuidado y confirmo que soy su madre, padre o tutor autorizado.</span>
           </label>
+          <button id="btnPrivacyFromAccount" class="ghost full" type="button">Leer aviso de privacidad y consentimiento</button>
+          <p class="muted small-text">VAT Familias no sustituye la valoración del personal de salud. Los antecedentes capturados por la familia requieren verificación cuando corresponda.</p>
           <button class="primary full" type="submit">Crear cuenta</button>
         </form>
       </div>
@@ -187,6 +192,7 @@
         <div class="quick-actions">
           <button id="btnAddVaccine" class="primary" type="button">+ Registrar vacuna</button>
           <button id="btnLinkMember" class="secondary" type="button">Vincular con VAT</button>
+          <button id="btnReminders" class="secondary" type="button">🔔 Recordatorios</button>
         </div>
 
         <section id="schedulePanel" class="schedule-panel">
@@ -375,6 +381,51 @@
           </div>
           <button class="primary full" type="submit">Guardar antecedente</button>
         </form>
+      </div>
+    </section>
+
+
+    <section id="viewReminders" class="view">
+      <div class="card">
+        <button class="back" data-back="card" type="button">← Cartilla</button>
+        <p class="eyebrow">RECORDATORIOS</p>
+        <h2>Recordatorios de <span id="reminderMemberName"></span></h2>
+        <p class="muted">Aquí puedes consultar, desactivar o eliminar los recordatorios guardados para esta cartilla.</p>
+        <div id="remindersList" class="reminders-list"></div>
+        <div id="emptyReminders" class="empty-inline hidden">
+          <p>No hay recordatorios guardados para esta cartilla.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="viewPrivacy" class="view">
+      <div class="card">
+        <button class="back" data-back="account" type="button">← Regresar</button>
+        <p class="eyebrow">PRIVACIDAD Y CONSENTIMIENTO</p>
+        <h2>Aviso breve de VAT Familias</h2>
+        <div class="privacy-copy">
+          <p>VAT Familias permite a madres, padres y tutores organizar antecedentes de vacunación y, cuando exista autorización y vinculación, consultar información relacionada con Vacunas a Tiempo.</p>
+          <p><strong>Datos tratados:</strong> datos de identificación del tutor y del menor/dependiente, datos de contacto, antecedentes de vacunación, fotografías de cartillas y datos necesarios para vincular la cartilla digital.</p>
+          <p><strong>Finalidad:</strong> organizar la cartilla, facilitar la verificación por personal autorizado y orientar sobre próximas vacunas con el motor clínico de Vacunas a Tiempo.</p>
+          <p><strong>Importante:</strong> los registros familiares no sustituyen una valoración clínica y pueden requerir verificación por personal de salud. La app no debe usarse para emergencias.</p>
+          <p><strong>Acceso:</strong> la información familiar está protegida por cuenta y permisos. El personal profesional solo accede a antecedentes vinculados y autorizados según su unidad/rol.</p>
+          <p><strong>Menores:</strong> quien crea la cuenta declara ser madre, padre, tutor o persona autorizada para administrar estos datos.</p>
+          <p><strong>Versión del aviso:</strong> beta-2026-11.</p>
+        </div>
+        <button id="btnPrivacyAcceptReturn" class="primary full" type="button">Entendido · regresar al registro</button>
+      </div>
+    </section>
+
+    <section id="viewDiagnostics" class="view">
+      <div class="card">
+        <button class="back" data-back="welcome" type="button">← Regresar</button>
+        <p class="eyebrow">PRUEBA DEL DISPOSITIVO</p>
+        <h2>Diagnóstico Beta</h2>
+        <p class="muted">Comprueba si este teléfono o computadora puede usar las funciones principales de VAT Familias.</p>
+        <div id="diagnosticsList" class="diagnostics-list"></div>
+        <button id="btnRunDiagnostics" class="primary full" type="button">Ejecutar diagnóstico</button>
+        <button id="btnTestCamera" class="secondary full" type="button">Probar permiso de cámara</button>
+        <video id="diagnosticVideo" class="diagnostic-video hidden" playsinline muted></video>
       </div>
     </section>
 
