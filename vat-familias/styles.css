@@ -87,3 +87,20 @@ button{cursor:pointer}.shell{max-width:820px;margin:auto;padding:16px 16px 48px}
 .diagnostic-row small{color:var(--muted)}
 .diagnostic-video{width:100%;margin-top:12px;border-radius:14px;background:#000;max-height:360px;object-fit:cover}
 @media(max-width:600px){.reminder-row{align-items:flex-start;flex-direction:column}.reminder-actions{width:100%}.reminder-actions button{flex:1}}
+
+.password-recovery-link{
+  display:block;
+  width:100%;
+  border:0;
+  background:#e7f6f3;
+  color:#0f766e;
+  font-weight:800;
+  font-size:15px;
+  text-align:center;
+  padding:13px 14px;
+  border-radius:12px;
+  cursor:pointer;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.password-recovery-link:hover{background:#d8efea}
