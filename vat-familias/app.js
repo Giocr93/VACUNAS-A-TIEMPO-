@@ -100,7 +100,7 @@ function pendingSyncCount(){
     + Number(state.pendingEvidenceCount||0);
 }
 
-const PRIVATE_VIEWS=new Set(['home','member','card','captureMode','assisted','vaccine']);
+const PRIVATE_VIEWS=new Set(['home','member','card','captureMode','assisted','vaccine','reminders']);
 
 function hasFamilySession(){
   return !!session?.user;
@@ -119,6 +119,8 @@ function show(name){
   qs('#view'+name[0].toUpperCase()+name.slice(1)).classList.add('active');
   if(name==='home') renderHome();
   if(name==='card') renderCard();
+  if(name==='reminders') renderReminders();
+  if(name==='diagnostics') runDiagnostics();
   scrollTo({top:0,behavior:'smooth'});
 }
 
@@ -228,6 +230,9 @@ function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;',
 
 qs('#btnStart').onclick=()=>show('account');
 qs('#btnLogin').onclick=()=>show('login');
+qs('#btnDiagnostics')?.addEventListener('click',()=>show('diagnostics'));
+qs('#btnPrivacyFromAccount')?.addEventListener('click',()=>show('privacy'));
+qs('#btnPrivacyAcceptReturn')?.addEventListener('click',()=>show('account'));
 qs('#btnLinkExisting').onclick=()=>{
   if(!hasFamilySession()){
     toast('Primero inicia sesión o crea tu cuenta; después podrás vincular una cartilla con QR.');
@@ -298,6 +303,7 @@ qs('#btnAddVaccine').onclick=()=>show('captureMode');
 qs('#btnAssistedMode').onclick=()=>startAssisted();
 qs('#btnQuickMode').onclick=()=>show('vaccine');
 qs('#btnLinkMember').onclick=()=>show('link');
+qs('#btnReminders')?.addEventListener('click',()=>show('reminders'));
 
 qs('#vaccineForm').onsubmit=async e=>{
   e.preventDefault();
@@ -528,6 +534,51 @@ show('welcome');
 refreshEvidencePendingCount().catch(()=>{});
 
 
+
+function diagnosticRow(label,ok,detail){
+  return '<div class="diagnostic-row '+(ok?'pass':'warn')+'"><span>'+(ok?'✓':'!')+'</span><div><strong>'+escapeHtml(label)+'</strong><small>'+escapeHtml(detail||'')+'</small></div></div>';
+}
+
+async function runDiagnostics(){
+  const box=qs('#diagnosticsList');if(!box)return;
+  const rows=[];
+  rows.push(['Conexión actual',navigator.onLine,navigator.onLine?'En línea':'Sin conexión: la captura local debe seguir disponible']);
+  rows.push(['Contexto seguro',window.isSecureContext,'Necesario para cámara y funciones PWA']);
+  rows.push(['Cámara disponible',!!navigator.mediaDevices?.getUserMedia,'El permiso se solicita solo al probar o escanear QR']);
+  rows.push(['Lector QR',('BarcodeDetector' in window)||typeof window.jsQR==='function',('BarcodeDetector' in window)?'Lector nativo disponible':'Lector jsQR de respaldo']);
+  rows.push(['Almacenamiento local',(()=>{try{localStorage.setItem('vat_diag','1');localStorage.removeItem('vat_diag');return true}catch{return false}})(),'Permite conservar capturas cuando no hay internet']);
+  rows.push(['IndexedDB',('indexedDB' in window),'Usado para conservar fotos pendientes offline']);
+  let swOk=false;
+  if('serviceWorker' in navigator){
+    try{swOk=!!(await navigator.serviceWorker.getRegistration('./'))}catch{}
+  }
+  rows.push(['PWA / Service Worker',swOk,'Permite abrir recursos esenciales aunque falle la conexión']);
+  const standalone=matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
+  rows.push(['Instalada como app',standalone,standalone?'Abierta en modo app':'En navegador; puedes agregarla a pantalla de inicio']);
+  box.innerHTML=rows.map(r=>diagnosticRow(r[0],r[1],r[2])).join('');
+}
+
+async function testDiagnosticCamera(){
+  if(!navigator.mediaDevices?.getUserMedia){toast('Este navegador no ofrece acceso a cámara');return}
+  const video=qs('#diagnosticVideo');
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    video.srcObject=stream;video.classList.remove('hidden');await video.play();
+    toast('Cámara disponible. La vista se cerrará en unos segundos.');
+    setTimeout(()=>{
+      stream.getTracks().forEach(t=>t.stop());
+      video.pause();video.srcObject=null;video.classList.add('hidden');
+      runDiagnostics();
+    },5000);
+  }catch(err){
+    toast(err?.name==='NotAllowedError'?'Permiso de cámara denegado':'No fue posible abrir la cámara');
+    runDiagnostics();
+  }
+}
+
+qs('#btnRunDiagnostics')?.addEventListener('click',runDiagnostics);
+qs('#btnTestCamera')?.addEventListener('click',testDiagnosticCamera);
+
 function startAssisted(){
   assistedDraft={cartilla:null,name:'',date:'',dose:'',lot:'',institution:'',notes:''};
   assistedStep=1;
@@ -669,7 +720,9 @@ async function ensureFamilyAccount(profile){
     user_id:uid,
     display_name:pending.name||session.user.user_metadata?.display_name||session.user.email?.split('@')[0]||'Familia',
     phone:pending.phone||null,
-    terms_accepted_at:new Date().toISOString()
+    terms_accepted_at:new Date().toISOString(),
+    privacy_notice_version:'beta-2026-11',
+    privacy_accepted_at:new Date().toISOString()
   };
   const {data,error}=await sb.from('family_accounts').insert(payload).select('*').single();
   if(error)throw error;
@@ -1265,7 +1318,7 @@ async function syncPendingReminders(){
       dose_code:reminder.dose||null,
       target_date:reminder.targetDate||null,
       remind_days_before:7,
-      status:'activo',
+      status:reminder.status||'activo',
       created_by:session.user.id,
       updated_at:new Date().toISOString()
     };
@@ -1283,6 +1336,119 @@ async function syncPendingReminders(){
     }
   }
   return changed;
+}
+
+
+async function loadMemberReminders(memberId){
+  const local=getLocalReminders()
+    .filter(r=>r.memberId===memberId)
+    .map(r=>({
+      id:null,
+      memberId:r.memberId,
+      ruleId:r.ruleId,
+      vaccine:r.vaccine,
+      dose:r.dose||'',
+      targetDate:r.targetDate||'',
+      status:r.status||'activo',
+      pendingSync:r.pendingSync!==false,
+      local:true
+    }));
+
+  if(!backendReady || !session?.user || !navigator.onLine)return local;
+
+  const {data,error}=await sb.from('family_reminders')
+    .select('id,family_member_id,engine_rule_id,vaccine_code,dose_code,target_date,remind_days_before,status,created_at,updated_at')
+    .eq('family_member_id',memberId)
+    .order('target_date',{ascending:true});
+  if(error)throw error;
+
+  const remote=(data||[]).map(r=>({
+    id:r.id,
+    memberId:r.family_member_id,
+    ruleId:r.engine_rule_id,
+    vaccine:r.vaccine_code,
+    dose:r.dose_code||'',
+    targetDate:r.target_date||'',
+    status:r.status||'activo',
+    pendingSync:false,
+    local:false
+  }));
+
+  const keys=new Set(remote.map(r=>[r.memberId,r.ruleId,r.targetDate||''].join('|')));
+  for(const r of local){
+    const key=[r.memberId,r.ruleId,r.targetDate||''].join('|');
+    if(!keys.has(key))remote.push(r);
+  }
+  return remote;
+}
+
+function reminderDateLabel(v){
+  if(!v)return 'Sin fecha definida';
+  try{return new Date(v+'T12:00:00').toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'})}catch{return v}
+}
+
+async function renderReminders(){
+  const member=state.members.find(x=>x.id===currentMemberId);
+  if(!member){show('home');return}
+  const name=qs('#reminderMemberName');
+  if(name)name.textContent=member.name||'esta cartilla';
+  const list=qs('#remindersList');
+  const empty=qs('#emptyReminders');
+  if(!list||!empty)return;
+  list.innerHTML='<div class="schedule-loading">Cargando recordatorios…</div>';
+  try{
+    const reminders=await loadMemberReminders(member.id);
+    list.innerHTML='';
+    empty.classList.toggle('hidden',reminders.length>0);
+    reminders.forEach(r=>{
+      const row=document.createElement('article');
+      row.className='reminder-row '+(r.status!=='activo'?'inactive':'');
+      const statusLabel=r.pendingSync?'Pendiente de sincronizar':r.status==='activo'?'Activo':r.status==='completado'?'Completado':'Desactivado';
+      row.innerHTML=`
+        <div class="reminder-main">
+          <strong>${escapeHtml(r.vaccine||'Vacuna')} · ${escapeHtml(r.dose||'Dosis')}</strong>
+          <span>${escapeHtml(reminderDateLabel(r.targetDate))}</span>
+          <small>${escapeHtml(statusLabel)}</small>
+        </div>
+        <div class="reminder-actions">
+          ${r.id?'<button class="secondary compact" data-reminder-toggle="'+escapeHtml(r.id)+'" data-reminder-status="'+escapeHtml(r.status)+'">'+(r.status==='activo'?'Desactivar':'Reactivar')+'</button>':''}
+          <button class="ghost compact" data-reminder-delete="${escapeHtml(r.id||'local')}" data-rule="${escapeHtml(r.ruleId||'')}" data-date="${escapeHtml(r.targetDate||'')}">Eliminar</button>
+        </div>`;
+      list.appendChild(row);
+    });
+
+    qsa('[data-reminder-toggle]').forEach(btn=>btn.onclick=()=>toggleReminder(btn.dataset.reminderToggle,btn.dataset.reminderStatus));
+    qsa('[data-reminder-delete]').forEach(btn=>btn.onclick=()=>deleteReminder(member,btn.dataset.reminderDelete,btn.dataset.rule,btn.dataset.date));
+  }catch(err){
+    list.innerHTML='<div class="schedule-alert">No pudimos cargar los recordatorios. Puedes volver a intentarlo.</div>';
+  }
+}
+
+async function toggleReminder(reminderId,currentStatus){
+  const next=currentStatus==='activo'?'descartado':'activo';
+  try{
+    const {error}=await sb.from('family_reminders')
+      .update({status:next,updated_at:new Date().toISOString()})
+      .eq('id',reminderId);
+    if(error)throw error;
+    toast(next==='activo'?'Recordatorio reactivado':'Recordatorio desactivado');
+    await renderReminders();
+  }catch(err){toast(err.message||'No fue posible actualizar el recordatorio')}
+}
+
+async function deleteReminder(member,reminderId,ruleId,targetDate){
+  if(!confirm('¿Eliminar este recordatorio?'))return;
+  try{
+    if(reminderId==='local'){
+      removeLocalReminder(member.id,ruleId,targetDate);
+    }else{
+      const {error}=await sb.from('family_reminders').delete().eq('id',reminderId);
+      if(error)throw error;
+      removeLocalReminder(member.id,ruleId,targetDate);
+    }
+    toast('Recordatorio eliminado');
+    await renderReminders();
+  }catch(err){toast(err.message||'No fue posible eliminar el recordatorio')}
 }
 
 async function saveEngineReminder(member,item,button){
