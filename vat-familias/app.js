@@ -240,6 +240,10 @@ function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;',
 
 qs('#btnStart').onclick=()=>show('account');
 qs('#btnLogin').onclick=()=>show('login');
+qs('#btnForgotPasswordWelcome')?.addEventListener('click',()=>{
+  qs('#recoverySent')?.classList.add('hidden');
+  show('recovery');
+});
 qs('#btnForgotPassword')?.addEventListener('click',()=>{
   const loginEmail=qs('#loginEmail')?.value.trim()||'';
   if(loginEmail)qs('#recoveryEmail').value=loginEmail;
