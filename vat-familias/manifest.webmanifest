@@ -1,9 +1,17 @@
 {
   "name": "Vacunas a Tiempo · Familias",
-  "short_name": "Vacunas a Tiempo",
-  "start_url":"./",
-  "display":"standalone",
-  "background_color":"#f4f8f7",
-  "theme_color":"#0f766e",
-  "icons":[]
+  "short_name": "VAT Familias",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f8f7",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
