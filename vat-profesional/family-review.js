@@ -76,14 +76,18 @@ function render(){
         <textarea data-notes="${esc(x.entry_id)}" placeholder="Observaciones de la revisión (opcional)"></textarea>
       </div>
       <div class="actions">
-        <button class="ok" data-action="verificado" data-id="${esc(x.entry_id)}">✓ Verificar</button>
+        <button class="ok" data-action="verificado" data-id="${esc(x.entry_id)}">✓ Verificar antecedente</button>
         <button class="warn" data-action="requiere_aclaracion" data-id="${esc(x.entry_id)}">? Requiere aclaración</button>
         <button class="bad" data-action="rechazado" data-id="${esc(x.entry_id)}">✕ Rechazar</button>
+        ${x.verification_status==='verificado'&&!x.incorporated
+          ?'<button class="promote" data-promote-id="'+esc(x.entry_id)+'">＋ Incorporar al expediente</button>'
+          :x.incorporated?'<span class="incorporated-badge">✓ Ya incorporado al expediente</span>':''}
       </div>
     `;
     q.appendChild(card);
   });
   qsa('[data-action]').forEach(b=>b.onclick=()=>review(b.dataset.id,b.dataset.action));
+  qsa('[data-promote-id]').forEach(b=>b.onclick=()=>promoteToRecord(b.dataset.promoteId,b));
   qsa('[data-evidence-id]').forEach(b=>b.onclick=()=>loadEvidenceImages(b.dataset.evidenceId,b));
 }
 
@@ -154,15 +158,40 @@ async function review(entryId,decision){
       }
       throw new Error(data?.error||'No fue posible revisar');
     }
-    if(decision==='verificado' && (data.vat_record_created || data.legacy_record_id)){
-      toast('Verificada y agregada al expediente de Vacunas a Tiempo');
-    }else{
-      toast('Revisión guardada');
-    }
+    toast(decision==='verificado'
+      ?'Antecedente verificado. Aún no se incorpora al expediente.'
+      :'Revisión guardada');
     await loadQueue();
   }catch(err){
     toast(err.message||'No fue posible guardar la revisión');
     qsa('[data-id="'+CSS.escape(entryId)+'"]').forEach(b=>b.disabled=false);
+  }
+}
+
+
+async function promoteToRecord(entryId,button){
+  const ta=qs('[data-notes="'+CSS.escape(entryId)+'"]');
+  const notes=ta?.value.trim()||'';
+  if(!confirm('¿Incorporar este antecedente verificado al expediente profesional? Esta acción creará o enlazará un registro clínico, pero no descontará inventario.'))return;
+  button.disabled=true;
+  try{
+    const {data,error}=await sb.rpc('family_professional_promote_entry',{
+      p_entry_id:entryId,
+      p_notes:notes||null
+    });
+    if(error)throw error;
+    if(!data?.ok){
+      if(data?.error==='entry_must_be_verified_first')throw new Error('Primero verifica el antecedente.');
+      if(data?.error==='application_date_required_for_incorporation')throw new Error('Se necesita fecha de aplicación para incorporarlo al expediente.');
+      throw new Error(data?.error||'No fue posible incorporar');
+    }
+    toast(data.vat_record_created||data.canonical_record_created
+      ?'Antecedente incorporado al expediente'
+      :'El expediente ya contenía este antecedente');
+    await loadQueue();
+  }catch(err){
+    toast(err.message||'No fue posible incorporar al expediente');
+    button.disabled=false;
   }
 }
 
