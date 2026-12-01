@@ -513,6 +513,7 @@ qs('#btnLinkExisting').onclick=()=>{
   show('link');
 };
 qs('#btnAddMemberTop').onclick=qs('#btnAddMemberEmpty').onclick=()=>show('member');
+qs('#btnLinkEmpty')?.addEventListener('click',()=>{currentMemberId=null;show('link')});
 qs('#btnLinkFromHome').onclick=()=>hasFamilySession()?show('link'):show('welcome');
 qsa('.back').forEach(b=>b.onclick=()=>{
   if(b.closest('#viewLink')){
