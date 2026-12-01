@@ -1,4 +1,4 @@
-const CACHE='vat-familias-beta-netlify-v2';
+const CACHE='vat-familias-beta-netlify-v3';
 const ASSETS=[
   './',
   './index.html',
@@ -11,7 +11,8 @@ const ASSETS=[
   './icon-512.png',
   './vat-clinical-engine.js',
   './cartillas.js',
-  './vendor/jsQR.js'
+  './vendor/jsQR.js',
+  './vendor/qr-local.js'
 ];
 
 self.addEventListener('install',event=>{
