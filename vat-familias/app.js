@@ -140,6 +140,16 @@ function years(d){
   const m=b.getMonth()-a.getMonth();if(m<0||(m===0&&b.getDate()<a.getDate()))y--;
   return y;
 }
+function ageDetailed(d){
+  if(!d)return 'No registrada';
+  const a=new Date(String(d).slice(0,10)+'T12:00:00'),b=new Date();
+  if(Number.isNaN(a.getTime()))return 'No registrada';
+  let y=b.getFullYear()-a.getFullYear(),m=b.getMonth()-a.getMonth();
+  if(b.getDate()<a.getDate())m--;
+  if(m<0){y--;m+=12}
+  if(y<=0)return m+' '+(m===1?'mes':'meses');
+  return y+' '+(y===1?'año':'años')+' '+m+' '+(m===1?'mes':'meses');
+}
 
 function renderHome(){
   const familyLabel=String(state.account?.familyName||'').trim();
@@ -151,7 +161,11 @@ function renderHome(){
   qs('#emptyMembers').classList.toggle('hidden',state.members.length>0);
   state.members.forEach(m=>{
     const el=document.createElement('article');el.className='member-card';
-    el.innerHTML=`<div class="member-main"><div class="member-avatar">🧒</div><div><h3>${escapeHtml(m.name)}</h3><p>${m.dob?years(m.dob)+' años · ':''}${escapeHtml(m.relationship||'')}</p></div></div><button class="open-btn" type="button">Abrir</button>`;
+    const p=m.portalBundleCache?.patient||{};
+    const photo=p.patientPhoto||'';
+    const avatar=photo?'<img class="member-list-photo" src="'+escapeHtml(photo)+'" alt="Foto de '+escapeHtml(m.name)+'">':escapeHtml(familyAvatarFor(p,m));
+    const dob=p.birth||m.dob;
+    el.innerHTML='<div class="member-main"><div class="member-avatar">'+avatar+'</div><div><h3>'+escapeHtml(patientFullName(p,m))+'</h3><p>'+(dob?escapeHtml(ageDetailed(dob))+' · ':'')+escapeHtml(m.relationship||'')+'</p></div></div><button class="open-btn" type="button">Abrir</button>';
     el.querySelector('button').onclick=()=>{currentMemberId=m.id;show('card')};
     list.appendChild(el);
   });
@@ -511,7 +525,7 @@ function renderFamilyPortal(member,bundle,records){
     const birth=p.birth||member.dob;
     meta.innerHTML=
       '<span><b>📅 Nacimiento:</b> '+escapeHtml(formatFamilyDate(birth))+'</span>'+
-      '<span><b>🎂 Edad:</b> '+escapeHtml(birth?(years(birth)+' años'):'No registrada')+'</span>'+
+      '<span><b>🎂 Edad:</b> '+escapeHtml(birth?ageDetailed(birth):'No registrada')+'</span>'+
       '<span><b>CURP:</b> '+escapeHtml(p.curp||member.curp||'No registrada')+'</span>'+
       '<span><b>Tutor:</b> '+escapeHtml(p.tutor||p.guardian||p.parentName||'No registrado')+'</span>'+
       '<span><b>Expediente:</b> '+escapeHtml(p.medicalRecordNumber||p.expediente||'—')+' · <b>Folio VAT:</b> '+escapeHtml(p.portalPatientCode||'—')+'</span>';
