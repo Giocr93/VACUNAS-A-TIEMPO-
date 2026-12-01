@@ -338,7 +338,7 @@ function renderFamilyCover(member,bundle){
     host.innerHTML='<div class="schedule-alert">No fue posible cargar la carátula.</div>';
   }
 }
-function saveFamilyProfile(member,patch){
+async function saveFamilyProfile(member,patch){
   if(!backendReady||!sb||!session?.user)throw new Error('Necesitas conexión para actualizar estos datos');
   const {data,error}=await sb.rpc('family_member_update_portal_profile',{
     p_family_member_id:member.id,
