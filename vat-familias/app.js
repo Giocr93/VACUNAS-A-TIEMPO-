@@ -267,6 +267,48 @@ function renderFamilyAppointments(bundle){
   if(!list.length){host.innerHTML='<div class="empty-inline"><p>No hay citas registradas para este integrante.</p></div>';return}
   host.innerHTML=list.map(a=>'<article><div><strong>'+escapeHtml(formatFamilyDate(a.date))+'</strong><p>'+escapeHtml(a.reason||a.service||a.notes||'Seguimiento de vacunación')+'</p></div><span class="status professional">'+escapeHtml(a.status||'Programada')+'</span></article>').join('');
 }
+async function resizeFamilyPatientPhoto(file){
+  if(!file||!file.type?.startsWith('image/'))throw new Error('Selecciona una fotografía válida');
+  if(file.size>12*1024*1024)throw new Error('La fotografía es demasiado grande');
+  const bitmap=await createImageBitmap(file);
+  const max=520,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
+  const w=Math.max(1,Math.round(bitmap.width*scale)),h=Math.max(1,Math.round(bitmap.height*scale));
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  canvas.getContext('2d').drawImage(bitmap,0,0,w,h);bitmap.close?.();
+  return canvas.toDataURL('image/jpeg',0.78);
+}
+async function saveFamilyPatientPhoto(member,file){
+  const photo=await resizeFamilyPatientPhoto(file);
+  await saveFamilyProfile(member,{
+    patientPhoto:photo,
+    patientPhotoConsent:true,
+    patientPhotoUpdatedAt:new Date().toISOString()
+  });
+  toast('Fotografía guardada');
+  await refreshUnifiedCard(member);
+}
+async function removeFamilyPatientPhoto(member){
+  if(!confirm('¿Eliminar la fotografía de esta cartilla?'))return;
+  await saveFamilyProfile(member,{
+    patientPhoto:'',
+    patientPhotoConsent:false,
+    patientPhotoUpdatedAt:new Date().toISOString()
+  });
+  toast('Fotografía eliminada');
+  await refreshUnifiedCard(member);
+}
+function drawFamilyCoverQr(host,patient){
+  const canvas=host?.querySelector?.('#familyCoverQr');
+  const folio=String(patient?.portalPatientCode||'').trim();
+  if(!canvas||!folio||!window.VATQR?.draw)return;
+  try{window.VATQR.draw('VAT-PATIENT|'+folio,canvas,180)}catch(err){console.warn('QR carátula',err)}
+}
+function printFamilyPanel(panelName){
+  document.body.dataset.familyPrintPanel=panelName;
+  window.print();
+  setTimeout(()=>delete document.body.dataset.familyPrintPanel,500);
+}
+
 function renderFamilyCover(member,bundle){
   const host=qs('#familyCoverHost');if(!host)return;
   const p=bundle?.patient||{};
@@ -275,20 +317,25 @@ function renderFamilyCover(member,bundle){
   const stageLabel={child:'Niña/o de 0 a 9 años',adolescent:'Adolescente de 10 a 19 años',woman:'Mujer de 20 a 59 años',man:'Hombre de 20 a 59 años',older:'Persona adulta mayor'}[stage]||'Cartilla familiar';
   const address=[p.addressStreet,p.addressExt,p.addressNeighborhood,p.addressMunicipality,p.addressState,p.addressPostalCode].filter(Boolean).join(', ');
   const avatar=familyAvatarFor(p,member);
-  host.innerHTML='<section class="family-cover '+stage+'">'+
-    '<div class="family-cover-head"><div><span>VACUNAS A TIEMPO</span><strong>'+escapeHtml(stageLabel)+'</strong></div><div class="family-cover-mark">💉</div></div>'+
+  host.innerHTML='<div class="family-cover-actions no-print"><button class="secondary compact" type="button" id="btnPrintFamilyCover">🖨️ Imprimir / PDF</button></div>'+
+    '<section class="family-cover '+stage+'">'+
+    '<div class="family-cover-head"><div><span>CARTILLA NACIONAL DE SALUD · VACUNAS A TIEMPO</span><strong>'+escapeHtml(stageLabel)+'</strong></div><div class="family-cover-mark">💉</div></div>'+
     '<div class="family-cover-body"><div class="family-cover-photo">'+(p.patientPhoto?'<img src="'+escapeHtml(p.patientPhoto)+'" alt="Foto de '+escapeHtml(name)+'">':avatar)+'</div>'+
     '<div class="family-cover-fields">'+
-      '<div class="wide"><label>NOMBRE</label><b>'+escapeHtml(name)+'</b></div>'+
+      '<div class="wide"><label>NOMBRE Y APELLIDOS</label><b>'+escapeHtml(name)+'</b></div>'+
       '<div><label>FECHA DE NACIMIENTO</label><b>'+escapeHtml(formatFamilyDate(birth))+'</b></div>'+
       '<div><label>SEXO</label><b>'+escapeHtml(sex||'No registrado')+'</b></div>'+
       '<div><label>CURP</label><b>'+escapeHtml(curp||'No registrada')+'</b></div>'+
-      '<div><label>FOLIO VAT</label><b>'+escapeHtml(p.portalPatientCode||'No registrado')+'</b></div>'+
-      '<div class="wide"><label>MADRE, PADRE O TUTOR</label><b>'+escapeHtml(p.guardian||p.tutor||p.parentName||state.account?.name||'No registrado')+'</b></div>'+
+      '<div><label>EXPEDIENTE / FOLIO VAT</label><b>'+escapeHtml(p.medicalRecordNumber||p.expediente||p.portalPatientCode||'No registrado')+'</b></div>'+
+      '<div class="wide"><label>PERSONA RESPONSABLE</label><b>'+escapeHtml(p.guardian||p.tutor||p.parentName||state.account?.name||'No registrado')+'</b></div>'+
       '<div class="wide"><label>DOMICILIO</label><b>'+escapeHtml(address||'No registrado')+'</b></div>'+
       '<div><label>TELÉFONO</label><b>'+escapeHtml(p.phone||state.account?.phone||'No registrado')+'</b></div>'+
       '<div><label>UBICACIÓN CENSAL</label><b>'+escapeHtml([p.ageb&&('AGEB '+p.ageb),p.sector&&('Sector '+p.sector),p.manzana&&('Mz '+p.manzana),p.casa&&('Casa '+p.casa)].filter(Boolean).join(' · ')||'Sin asignar')+'</b></div>'+
-    '</div></div><div class="family-cover-note">Cartilla digital sincronizada con Vacunas a Tiempo.</div></section>';
+    '</div>'+
+    '<div class="family-cover-qr"><canvas id="familyCoverQr" width="180" height="180"></canvas><small>QR de identificación del paciente</small><strong>'+escapeHtml(p.portalPatientCode||'')+'</strong></div>'+
+    '</div><div class="family-cover-note">Carátula creada automáticamente con los datos del expediente de Vacunas a Tiempo.</div></section>';
+  drawFamilyCoverQr(host,p);
+  qs('#btnPrintFamilyCover')?.addEventListener('click',()=>printFamilyPanel('cover'));
 }
 async function saveFamilyProfile(member,patch){
   if(!backendReady||!sb||!session?.user)throw new Error('Necesitas conexión para actualizar estos datos');
@@ -365,6 +412,12 @@ function renderFamilyData(member,bundle){
   const pendingRequest=p.familyDataChangeRequest?.status==='pending'
     ?'<div class="notice"><b>Solicitud pendiente de revisión.</b> Enfermería debe autorizar el cambio antes de modificar el expediente.</div>':'';
   const edit=linked?'<details class="family-edit-block"><summary><b>Actualizar contacto y domicilio</b></summary>'+
+    '<details class="family-edit-block"><summary><b>Fotografía de la cartilla</b></summary>'+
+      '<p class="muted">La fotografía es opcional y requiere autorización de la familia o tutor. Se mostrará en la carátula.</p>'+
+      (p.patientPhoto?'<div class="family-photo-preview"><img src="'+escapeHtml(p.patientPhoto)+'" alt="Fotografía actual"><button id="btnRemoveFamilyPhoto" class="ghost compact" type="button">Eliminar foto</button></div>':'')+
+      '<label>Seleccionar fotografía<input id="familyPatientPhotoInput" type="file" accept="image/*" capture="user"></label>'+
+      '<button id="btnSaveFamilyPhoto" class="secondary full" type="button">Guardar fotografía</button>'+
+    '</details>'+
     '<form id="familyContactForm" class="form-grid">'+
       '<label>Teléfono<input name="phone" inputmode="tel" value="'+escapeHtml(p.phone||state.account?.phone||'')+'"></label>'+
       '<div class="two"><label>Calle<input name="addressStreet" value="'+escapeHtml(p.addressStreet||'')+'"></label><label>Número exterior<input name="addressExt" value="'+escapeHtml(p.addressExt||'')+'"></label></div>'+
@@ -392,6 +445,15 @@ function renderFamilyData(member,bundle){
     rows.map(([k,v])=>'<div><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v||'No registrado')+'</strong></div>').join('')+
     '</div>'+edit+'</div>';
 
+  qs('#btnSaveFamilyPhoto')?.addEventListener('click',async ()=>{
+    const input=qs('#familyPatientPhotoInput'),file=input?.files?.[0];
+    if(!file){toast('Selecciona una fotografía');return}
+    const btn=qs('#btnSaveFamilyPhoto');btn.disabled=true;
+    try{await saveFamilyPatientPhoto(member,file)}catch(err){toast(err.message||'No fue posible guardar la fotografía')}finally{btn.disabled=false}
+  });
+  qs('#btnRemoveFamilyPhoto')?.addEventListener('click',async ()=>{
+    try{await removeFamilyPatientPhoto(member)}catch(err){toast(err.message||'No fue posible eliminar la fotografía')}
+  });
   qs('#familyContactForm')?.addEventListener('submit',async ev=>{
     ev.preventDefault();
     const btn=ev.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
@@ -414,7 +476,8 @@ function renderFamilyCartilla(member,bundle,records){
 }
 function renderFamilyPortal(member,bundle,records){
   const p=bundle?.patient||{};
-  const avatar=qs('#cardMemberAvatar');if(avatar)avatar.textContent=familyAvatarFor(p,member);
+  const avatar=qs('#cardMemberAvatar');
+  if(avatar)avatar.innerHTML=p.patientPhoto?'<img class="member-avatar-photo" src="'+escapeHtml(p.patientPhoto)+'" alt="">':escapeHtml(familyAvatarFor(p,member));
   renderFamilySummary(member,bundle,records||[]);
   renderFamilyAppointments(bundle);
   renderFamilyCover(member,bundle);
