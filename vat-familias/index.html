@@ -157,7 +157,7 @@
           <p class="muted">Selecciona una cartilla o agrega un integrante.</p>
         </div>
         <div class="stack-inline">
-          <button id="btnAddMemberTop" class="primary compact" type="button">+ Agregar hijo</button>
+          <button id="btnAddMemberTop" class="primary compact" type="button">+ Agregar familiar</button>
           <button id="btnLogout" class="ghost compact" type="button">Cerrar sesión</button>
         </div>
       </div>
@@ -165,10 +165,13 @@
       <div id="membersList" class="members-grid"></div>
 
       <div id="emptyMembers" class="card empty">
-        <div class="hero-icon">🧒</div>
-        <h3>Aún no tienes cartillas</h3>
-        <p>Agrega a tu hijo o dependiente para comenzar.</p>
-        <button id="btnAddMemberEmpty" class="primary" type="button">Agregar hijo</button>
+        <div class="hero-icon">👨‍👩‍👧‍👦</div>
+        <h3>Agrega tu primera cartilla</h3>
+        <p>Elige la opción que te resulte más fácil.</p>
+        <div class="empty-choice-grid">
+          <button id="btnLinkEmpty" class="primary" type="button"><strong>📷 Ya tiene cartilla en Vacunas a Tiempo</strong><small>Escanea el QR o usa el folio y recuperaremos sus datos y vacunas.</small></button>
+          <button id="btnAddMemberEmpty" class="secondary" type="button"><strong>➕ Es un familiar nuevo</strong><small>Solo te pediremos los datos indispensables.</small></button>
+        </div>
       </div>
 
       <div class="card info-card">
@@ -181,7 +184,7 @@
     <section id="viewMember" class="view">
       <div class="card">
         <button class="back" data-back="home" type="button">← Mi familia</button>
-        <h2>Agregar hijo o dependiente</h2>
+        <h2>Agregar un familiar nuevo</h2>
         <form id="memberForm" class="form-grid">
           <label>Nombre completo
             <input id="memberName" required placeholder="Nombre y apellidos">
@@ -199,7 +202,7 @@
               </select>
             </label>
           </div>
-          <label>CURP <span class="optional">(opcional en esta prueba)</span>
+          <label>CURP <span class="optional">(opcional, puedes agregarla después)</span>
             <input id="memberCurp" maxlength="18" autocapitalize="characters" placeholder="CURP">
           </label>
           <label>Parentesco
