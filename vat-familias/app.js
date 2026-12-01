@@ -254,12 +254,13 @@ function nextFamilyAppointment(items){
 }
 function renderFamilySummary(member,bundle,records){
   const host=qs('#familySummaryCards');if(!host)return;
-  const appts=bundle?.appointments||[],next=nextFamilyAppointment(appts);
-  const linked=!!bundle?.linked;
+  const p=bundle?.patient||{},appts=bundle?.appointments||[],next=nextFamilyAppointment(appts);
+  const phone=String(p.phone||'').replace(/\D/g,'');
+  const whatsapp=p.whatsappConsent===true&&phone.length>=10;
   host.innerHTML=
-    '<article><span>Cartilla del centro de salud</span><strong>'+(linked?'Conectada':'Sin conectar')+'</strong><small>'+(linked?'Los registros profesionales se muestran automáticamente.':'Puedes conectarla con QR o folio.')+'</small></article>'+
-    '<article><span>Vacunas registradas</span><strong>'+records.length+'</strong><small>Incluye unidad de salud y registros familiares.</small></article>'+
-    '<article><span>Próxima cita</span><strong>'+(next?escapeHtml(formatFamilyDate(next.date)):'Sin cita programada')+'</strong><small>'+(next?escapeHtml(next.reason||next.service||'Seguimiento de vacunación'):'Puedes consultar tus próximas vacunas arriba.')+'</small></article>';
+    '<article><span>Próxima cita</span><strong>'+(next?escapeHtml(formatFamilyDate(next.date)):'Sin cita programada')+'</strong><small>'+(next?escapeHtml(next.reason||next.service||'Seguimiento de vacunación'):'La unidad puede programarla con el motor clínico.')+'</small></article>'+
+    '<article><span>Vacunas registradas</span><strong>'+records.length+'</strong><small>Consulta fechas y lotes en la pestaña Cartilla.</small></article>'+
+    '<article><span>Recordatorios WhatsApp</span><strong>'+(whatsapp?'Activos':'Sin activar')+'</strong><small>'+(phone.length>=10?'Teléfono terminado en '+escapeHtml(phone.slice(-4)):'Falta registrar teléfono.')+'</small></article>';
 }
 function renderFamilyAppointments(bundle){
   const host=qs('#familyAppointments');if(!host)return;
@@ -324,33 +325,20 @@ function printActiveFamilyPanel(){
 
 function renderFamilyCover(member,bundle){
   const host=qs('#familyCoverHost');if(!host)return;
-  const p=bundle?.patient||{};
-  const name=patientFullName(p,member),birth=p.birth||member.dob,sex=p.sex||member.sex,curp=p.curp||member.curp||'';
-  const stage=window.VATFamilyCartillas?.stage?.({birth,sex})||'unknown';
-  const stageLabel={child:'Niña/o de 0 a 9 años',adolescent:'Adolescente de 10 a 19 años',woman:'Mujer de 20 a 59 años',man:'Hombre de 20 a 59 años',older:'Persona adulta mayor'}[stage]||'Cartilla familiar';
-  const address=[p.addressStreet,p.addressExt,p.addressNeighborhood,p.addressMunicipality,p.addressState,p.addressPostalCode].filter(Boolean).join(', ');
-  const avatar=familyAvatarFor(p,member);
-  host.innerHTML='<div class="family-cover-actions no-print"><button class="secondary compact" type="button" id="btnPrintFamilyCover">🖨️ Imprimir / PDF</button></div>'+
-    '<section class="family-cover '+stage+'">'+
-    '<div class="family-cover-head"><div><span>CARTILLA NACIONAL DE SALUD · VACUNAS A TIEMPO</span><strong>'+escapeHtml(stageLabel)+'</strong></div><div class="family-cover-mark">💉</div></div>'+
-    '<div class="family-cover-body"><div class="family-cover-photo">'+(p.patientPhoto?'<img src="'+escapeHtml(p.patientPhoto)+'" alt="Foto de '+escapeHtml(name)+'">':avatar)+'</div>'+
-    '<div class="family-cover-fields">'+
-      '<div class="wide"><label>NOMBRE Y APELLIDOS</label><b>'+escapeHtml(name)+'</b></div>'+
-      '<div><label>FECHA DE NACIMIENTO</label><b>'+escapeHtml(formatFamilyDate(birth))+'</b></div>'+
-      '<div><label>SEXO</label><b>'+escapeHtml(sex||'No registrado')+'</b></div>'+
-      '<div><label>CURP</label><b>'+escapeHtml(curp||'No registrada')+'</b></div>'+
-      '<div><label>EXPEDIENTE / FOLIO VAT</label><b>'+escapeHtml(p.medicalRecordNumber||p.expediente||p.portalPatientCode||'No registrado')+'</b></div>'+
-      '<div class="wide"><label>PERSONA RESPONSABLE</label><b>'+escapeHtml(p.guardian||p.tutor||p.parentName||state.account?.name||'No registrado')+'</b></div>'+
-      '<div class="wide"><label>DOMICILIO</label><b>'+escapeHtml(address||'No registrado')+'</b></div>'+
-      '<div><label>TELÉFONO</label><b>'+escapeHtml(p.phone||state.account?.phone||'No registrado')+'</b></div>'+
-      '<div><label>UBICACIÓN CENSAL</label><b>'+escapeHtml([p.ageb&&('AGEB '+p.ageb),p.sector&&('Sector '+p.sector),p.manzana&&('Mz '+p.manzana),p.casa&&('Casa '+p.casa)].filter(Boolean).join(' · ')||'Sin asignar')+'</b></div>'+
-    '</div>'+
-    '<div class="family-cover-qr"><canvas id="familyCoverQr" width="180" height="180"></canvas><small>QR de identificación del paciente</small><strong>'+escapeHtml(p.portalPatientCode||'')+'</strong></div>'+
-    '</div><div class="family-cover-note">Carátula creada automáticamente con los datos del expediente de Vacunas a Tiempo.</div></section>';
-  drawFamilyCoverQr(host,p);
-  qs('#btnPrintFamilyCover')?.addEventListener('click',()=>printFamilyPanel('cover'));
+  const p={...(bundle?.patient||{})};
+  p.name=p.name||member.name;
+  p.birth=p.birth||member.dob;
+  p.sex=p.sex||member.sex;
+  p.curp=p.curp||member.curp;
+  p.relationship=p.relationship||member.relationship;
+  p.guardian=p.guardian||p.tutor||p.parentName||state.account?.name||'';
+  if(window.VATFamilyNativeCover?.render){
+    window.VATFamilyNativeCover.render(host,p);
+  }else{
+    host.innerHTML='<div class="schedule-alert">No fue posible cargar la carátula.</div>';
+  }
 }
-async function saveFamilyProfile(member,patch){
+function saveFamilyProfile(member,patch){
   if(!backendReady||!sb||!session?.user)throw new Error('Necesitas conexión para actualizar estos datos');
   const {data,error}=await sb.rpc('family_member_update_portal_profile',{
     p_family_member_id:member.id,
@@ -360,28 +348,31 @@ async function saveFamilyProfile(member,patch){
   if(!data?.ok)throw new Error(data?.error||'No fue posible guardar los datos');
   return data;
 }
-async function submitFamilyContactForm(member,form){
-  const patch={
-    phone:form.phone.value.trim(),
-    addressStreet:form.addressStreet.value.trim(),
-    addressExt:form.addressExt.value.trim(),
-    addressNeighborhood:form.addressNeighborhood.value.trim(),
-    addressPostalCode:form.addressPostalCode.value.trim(),
-    addressMunicipality:form.addressMunicipality.value.trim(),
-    addressState:form.addressState.value.trim(),
-    bloodType:form.bloodType.value,
-    indigenousRecognition:form.indigenousRecognition.value===''?null:form.indigenousRecognition.value==='yes',
-    whatsappConsent:!!form.whatsappConsent.checked,
+async function submitFamilyHealthForm(member,form){
+  const iv=String(form.indigenous.value||'');
+  await saveFamilyProfile(member,{
+    indigenousRecognition:iv==='yes'?true:iv==='no'?false:null,
+    bloodType:String(form.blood.value||'')
+  });
+  toast('Datos de salud guardados');
+  await refreshUnifiedCard(member);
+}
+async function submitFamilyWhatsappForm(member,form){
+  const phone=String(form.phone.value||'').replace(/\D/g,'');
+  if(form.consent.checked&&phone.length<10)throw new Error('Escribe un teléfono válido antes de autorizar.');
+  await saveFamilyProfile(member,{
+    phone,
+    whatsappConsent:!!form.consent.checked,
     whatsappConsentUpdatedAt:new Date().toISOString(),
     whatsappConsentSource:'vat_familias'
-  };
-  await saveFamilyProfile(member,patch);
-  toast('Datos de contacto actualizados');
+  });
+  toast('Preferencias de WhatsApp guardadas');
   await refreshUnifiedCard(member);
 }
 async function submitFamilyCorrectionForm(member,form){
   const changes={};
-  for(const k of ['name','pat','mat','curp','birth','sex']){
+  const fields=['name','pat','mat','curp','medicalRecordNumber','birth','sex','addressStreet','addressExt','addressNeighborhood','addressMunicipality','addressState','addressPostalCode','ageb','sector','manzana','casa'];
+  for(const k of fields){
     const v=String(form.elements[k]?.value||'').trim();
     if(v)changes[k]=v;
   }
@@ -395,102 +386,139 @@ async function submitFamilyCorrectionForm(member,form){
     source:'vat_familias'
   };
   await saveFamilyProfile(member,{familyDataChangeRequest:request});
-  toast('Solicitud enviada para revisión de enfermería');
+  toast('Solicitud enviada. Enfermería debe autorizarla antes de modificar el expediente.');
   await refreshUnifiedCard(member);
 }
 function renderFamilyData(member,bundle){
   const host=qs('#familyDataHost');if(!host)return;
-  const p=bundle?.patient||{};
+  const p=bundle?.patient||{},linked=!!bundle?.linked;
+  const c={ageb:p.ageb||p.censusAgeb||'',sector:p.sector||p.censusSector||'',manzana:p.manzana||p.blockCode||'',casa:p.casa||p.homeNumber||''};
+  const addr=[p.addressStreet,p.addressExt].filter(Boolean).join(' ');
+  const req=p.familyDataChangeRequest||null;
   const rows=[
     ['Nombre completo',patientFullName(p,member)],
+    ['Expediente / Núcleo básico',p.medicalRecordNumber||p.expediente],
+    ['Folio VAT',p.portalPatientCode],
     ['CURP',p.curp||member.curp],
     ['Fecha de nacimiento',formatFamilyDate(p.birth||member.dob)],
     ['Sexo',p.sex||member.sex],
-    ['Parentesco',member.relationship],
-    ['Tutor / responsable',p.guardian||p.tutor||p.parentName||state.account?.name],
-    ['Teléfono',p.phone||state.account?.phone],
-    ['Folio VAT',p.portalPatientCode],
-    ['Expediente / Núcleo',p.medicalRecordNumber||p.expediente],
-    ['Calle y número',[p.addressStreet,p.addressExt].filter(Boolean).join(' ')],
+    ['Tutor / responsable',p.tutor||p.guardian||p.parentName],
+    ['Teléfono',p.phone],
+    ['Calle y número',addr],
     ['Colonia / localidad',p.addressNeighborhood],
     ['Municipio',p.addressMunicipality],
     ['Estado',p.addressState],
     ['Código postal',p.addressPostalCode],
-    ['AGEB',p.ageb||p.censusAgeb],
-    ['Sector',p.sector||p.censusSector],
-    ['Manzana',p.manzana||p.blockCode],
-    ['Casa',p.casa||p.homeNumber]
+    ['AGEB',c.ageb],
+    ['Sector',c.sector],
+    ['Manzana',c.manzana],
+    ['Casa consecutiva',c.casa]
   ];
-  const linked=!!bundle?.linked;
-  const pendingRequest=p.familyDataChangeRequest?.status==='pending'
-    ?'<div class="notice"><b>Solicitud pendiente de revisión.</b> Enfermería debe autorizar el cambio antes de modificar el expediente.</div>':'';
-  const edit=linked?'<details class="family-edit-block"><summary><b>Actualizar contacto y domicilio</b></summary>'+
-    '<details class="family-edit-block"><summary><b>Fotografía de la cartilla</b></summary>'+
-      '<p class="muted">La fotografía es opcional y requiere autorización de la familia o tutor. Se mostrará en la carátula.</p>'+
-      (p.patientPhoto?'<div class="family-photo-preview"><img src="'+escapeHtml(p.patientPhoto)+'" alt="Fotografía actual"><button id="btnRemoveFamilyPhoto" class="ghost compact" type="button">Eliminar foto</button></div>':'')+
-      '<label>Seleccionar fotografía<input id="familyPatientPhotoInput" type="file" accept="image/*" capture="user"></label>'+
-      '<button id="btnSaveFamilyPhoto" class="secondary full" type="button">Guardar fotografía</button>'+
-    '</details>'+
-    '<form id="familyContactForm" class="form-grid">'+
-      '<label>Teléfono<input name="phone" inputmode="tel" value="'+escapeHtml(p.phone||state.account?.phone||'')+'"></label>'+
-      '<div class="two"><label>Calle<input name="addressStreet" value="'+escapeHtml(p.addressStreet||'')+'"></label><label>Número exterior<input name="addressExt" value="'+escapeHtml(p.addressExt||'')+'"></label></div>'+
-      '<label>Colonia / localidad<input name="addressNeighborhood" value="'+escapeHtml(p.addressNeighborhood||'')+'"></label>'+
-      '<div class="two"><label>Municipio<input name="addressMunicipality" value="'+escapeHtml(p.addressMunicipality||'')+'"></label><label>Estado<input name="addressState" value="'+escapeHtml(p.addressState||'')+'"></label></div>'+
-      '<label>Código postal<input name="addressPostalCode" maxlength="5" inputmode="numeric" value="'+escapeHtml(p.addressPostalCode||'')+'"></label>'+
-      '<div class="two"><label>Tipo de sangre<select name="bloodType"><option value="">Sin especificar</option>'+['O+','O-','A+','A-','B+','B-','AB+','AB-'].map(x=>'<option value="'+x+'" '+(String(p.bloodType||'')===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'+
-      '<label>¿Se reconoce indígena?<select name="indigenousRecognition"><option value="">Sin especificar</option><option value="yes" '+(p.indigenousRecognition===true?'selected':'')+'>Sí</option><option value="no" '+(p.indigenousRecognition===false?'selected':'')+'>No</option></select></label></div>'+
-      '<label class="check"><input name="whatsappConsent" type="checkbox" '+(p.whatsappConsent===true?'checked':'')+'><span>Autorizo recibir recordatorios de vacunación por WhatsApp cuando este servicio esté disponible.</span></label>'+
-      '<button class="primary full" type="submit">Guardar datos</button>'+
-    '</form></details>'+
-    '<details class="family-edit-block"><summary><b>Solicitar corrección de datos del expediente</b></summary>'+
-      pendingRequest+
-      '<p class="muted">Nombre, CURP, fecha de nacimiento y sexo no se cambian directamente. Envía una solicitud para que enfermería la revise.</p>'+
-      '<form id="familyCorrectionForm" class="form-grid">'+
-        '<div class="two"><label>Nombre(s)<input name="name"></label><label>Apellido paterno<input name="pat"></label></div>'+
-        '<div class="two"><label>Apellido materno<input name="mat"></label><label>CURP<input name="curp" maxlength="18"></label></div>'+
-        '<div class="two"><label>Fecha de nacimiento<input name="birth" type="date"></label><label>Sexo<select name="sex"><option value="">Sin cambio</option><option value="Femenino">Femenino</option><option value="Masculino">Masculino</option></select></label></div>'+
-        '<label>Motivo o aclaración<textarea name="note" rows="3" placeholder="Ej. El apellido materno está mal escrito."></textarea></label>'+
-        '<button class="secondary full" type="submit" '+(p.familyDataChangeRequest?.status==='pending'?'disabled':'')+'>Enviar solicitud a enfermería</button>'+
-      '</form></details>'
-    :'<div class="notice">Conecta esta cartilla con Vacunas a Tiempo para recuperar y actualizar los datos del expediente de la unidad de salud.</div>';
+  if(!linked){
+    host.innerHTML='<div class="notice">Conecta esta cartilla con Vacunas a Tiempo para recuperar los datos del expediente.</div>';
+    return;
+  }
+  const status=req?.status==='pending'
+    ?'<div class="notice"><b>Solicitud pendiente de autorización.</b> Los datos del expediente todavía no han cambiado.</div>'
+    :req?.status==='approved'
+      ?'<div class="success">La última solicitud fue autorizada por enfermería.</div>'
+      :req?.status==='rejected'
+        ?'<div class="notice">La última solicitud fue rechazada'+(req.reviewNote?': '+escapeHtml(req.reviewNote):'.')+'</div>'
+        :'';
+  host.innerHTML=
+    '<div class="family-data-stack">'+
+      '<section class="card family-data-section"><h2>Datos del paciente</h2>'+
+        '<p class="muted">Estos datos provienen del expediente de enfermería. Para corregir nombre, CURP, fecha de nacimiento, domicilio o ubicación censal debes enviar una solicitud; el cambio se aplica solamente después de que enfermería lo autorice.</p>'+
+        '<div class="family-data-grid">'+rows.map(([k,v])=>'<div><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v||'No registrado')+'</strong></div>').join('')+'</div>'+
+        status+
+        '<details class="family-edit-block"><summary><b>Solicitar corrección de datos</b></summary>'+
+          '<form id="familyCorrectionForm" class="form-grid">'+
+            '<div class="two"><label>Nombre(s)<input name="name" placeholder="'+escapeHtml(p.name||'')+'"></label><label>Apellido paterno<input name="pat" placeholder="'+escapeHtml(p.pat||'')+'"></label></div>'+
+            '<div class="two"><label>Apellido materno<input name="mat" placeholder="'+escapeHtml(p.mat||'')+'"></label><label>CURP<input name="curp" maxlength="18" placeholder="'+escapeHtml(p.curp||'')+'"></label></div>'+
+            '<div class="two"><label>Expediente / Núcleo básico<input name="medicalRecordNumber" placeholder="'+escapeHtml(p.medicalRecordNumber||p.expediente||'')+'"></label><label>Fecha de nacimiento<input name="birth" type="date"></label></div>'+
+            '<label>Sexo<select name="sex"><option value="">Sin cambio</option><option>Femenino</option><option>Masculino</option></select></label>'+
+            '<div class="two"><label>Calle<input name="addressStreet" placeholder="'+escapeHtml(p.addressStreet||'')+'"></label><label>Número exterior / lote<input name="addressExt" placeholder="'+escapeHtml(p.addressExt||'')+'"></label></div>'+
+            '<label>Colonia / localidad<input name="addressNeighborhood" placeholder="'+escapeHtml(p.addressNeighborhood||'')+'"></label>'+
+            '<div class="two"><label>Municipio<input name="addressMunicipality" placeholder="'+escapeHtml(p.addressMunicipality||'')+'"></label><label>Estado<input name="addressState" placeholder="'+escapeHtml(p.addressState||'')+'"></label></div>'+
+            '<label>Código postal<input name="addressPostalCode" maxlength="5" inputmode="numeric" placeholder="'+escapeHtml(p.addressPostalCode||'')+'"></label>'+
+            '<div class="two"><label>AGEB<input name="ageb" placeholder="'+escapeHtml(c.ageb)+'"></label><label>Sector<input name="sector" placeholder="'+escapeHtml(c.sector)+'"></label></div>'+
+            '<div class="two"><label>Manzana<input name="manzana" placeholder="'+escapeHtml(c.manzana)+'"></label><label>Casa consecutiva<input name="casa" placeholder="'+escapeHtml(c.casa)+'"></label></div>'+
+            '<label>Motivo / aclaración<textarea name="note" rows="3" placeholder="Ej. El apellido materno está mal escrito."></textarea></label>'+
+            '<button class="primary full" type="submit" '+(req?.status==='pending'?'disabled':'')+'>Enviar solicitud a enfermería</button>'+
+          '</form>'+
+        '</details>'+
+      '</section>'+
+      '<section class="card family-data-section"><h2>Datos de salud</h2>'+
+        '<p class="muted">Estos dos datos sí pueden ser actualizados directamente por la familia y se reflejan en la carátula.</p>'+
+        '<form id="familyHealthForm" class="form-grid">'+
+          '<label>¿Se reconoce indígena?<select name="indigenous"><option value="" '+(p.indigenousRecognition!==true&&p.indigenousRecognition!==false?'selected':'')+'>Sin especificar</option><option value="yes" '+(p.indigenousRecognition===true?'selected':'')+'>Sí</option><option value="no" '+(p.indigenousRecognition===false?'selected':'')+'>No</option></select></label>'+
+          '<label>Tipo de sangre<select name="blood"><option value="">Sin especificar</option>'+['O+','O-','A+','A-','B+','B-','AB+','AB-'].map(x=>'<option value="'+x+'" '+(String(p.bloodType||p.blood||'')===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'+
+          '<button class="primary" type="submit">Guardar datos de salud</button>'+
+        '</form>'+
+      '</section>'+
+      '<section class="card family-data-section"><h2>Recordatorios por WhatsApp</h2>'+
+        '<form id="familyWhatsappForm" class="form-grid">'+
+          '<label>Teléfono con WhatsApp<input name="phone" inputmode="tel" value="'+escapeHtml(p.phone||'')+'" placeholder="10 dígitos"></label>'+
+          '<label class="check"><input type="checkbox" name="consent" '+(p.whatsappConsent===true?'checked':'')+'><span>Autorizo recibir recordatorios de vacunación, citas y cuidados posteriores.</span></label>'+
+          '<p class="muted">Puedes retirar el consentimiento en cualquier momento.</p>'+
+          '<button class="primary" type="submit">Guardar consentimiento</button>'+
+        '</form>'+
+      '</section>'+
+      '<section class="card family-data-section"><h2>Fotografía de la cartilla</h2>'+
+        '<p class="muted">La fotografía es opcional y requiere autorización del paciente o tutor. Se usa en la carátula y como imagen del integrante.</p>'+
+        (p.patientPhoto?'<div class="family-photo-preview"><img src="'+escapeHtml(p.patientPhoto)+'" alt="Fotografía actual"><button id="btnRemoveFamilyPhoto" class="ghost compact" type="button">Eliminar foto</button></div>':'')+
+        '<label>Seleccionar fotografía<input id="familyPatientPhotoInput" type="file" accept="image/*" capture="user"></label>'+
+        '<button id="btnSaveFamilyPhoto" class="secondary full" type="button">Guardar fotografía</button>'+
+      '</section>'+
+    '</div>';
 
-  host.innerHTML='<div class="family-data-card"><h3>Mis datos</h3><p class="muted">Los datos vinculados provienen del expediente de Vacunas a Tiempo. No tienes que volver a capturarlos.</p><div class="family-data-grid">'+
-    rows.map(([k,v])=>'<div><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v||'No registrado')+'</strong></div>').join('')+
-    '</div>'+edit+'</div>';
-
+  qs('#familyHealthForm')?.addEventListener('submit',async ev=>{
+    ev.preventDefault();const btn=ev.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
+    try{await submitFamilyHealthForm(member,ev.currentTarget)}catch(err){toast(err.message||'No fue posible guardar')}finally{btn.disabled=false}
+  });
+  qs('#familyWhatsappForm')?.addEventListener('submit',async ev=>{
+    ev.preventDefault();const btn=ev.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
+    try{await submitFamilyWhatsappForm(member,ev.currentTarget)}catch(err){toast(err.message||'No fue posible guardar')}finally{btn.disabled=false}
+  });
+  qs('#familyCorrectionForm')?.addEventListener('submit',async ev=>{
+    ev.preventDefault();const btn=ev.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
+    try{await submitFamilyCorrectionForm(member,ev.currentTarget)}catch(err){toast(err.message||'No fue posible enviar la solicitud')}finally{btn.disabled=false}
+  });
   qs('#btnSaveFamilyPhoto')?.addEventListener('click',async ()=>{
-    const input=qs('#familyPatientPhotoInput'),file=input?.files?.[0];
-    if(!file){toast('Selecciona una fotografía');return}
+    const input=qs('#familyPatientPhotoInput'),file=input?.files?.[0];if(!file){toast('Selecciona una fotografía');return}
     const btn=qs('#btnSaveFamilyPhoto');btn.disabled=true;
     try{await saveFamilyPatientPhoto(member,file)}catch(err){toast(err.message||'No fue posible guardar la fotografía')}finally{btn.disabled=false}
   });
-  qs('#btnRemoveFamilyPhoto')?.addEventListener('click',async ()=>{
-    try{await removeFamilyPatientPhoto(member)}catch(err){toast(err.message||'No fue posible eliminar la fotografía')}
-  });
-  qs('#familyContactForm')?.addEventListener('submit',async ev=>{
-    ev.preventDefault();
-    const btn=ev.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
-    try{await submitFamilyContactForm(member,ev.currentTarget)}catch(err){toast(err.message||'No fue posible guardar')}finally{btn.disabled=false}
-  });
-  qs('#familyCorrectionForm')?.addEventListener('submit',async ev=>{
-    ev.preventDefault();
-    const btn=ev.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
-    try{await submitFamilyCorrectionForm(member,ev.currentTarget)}catch(err){toast(err.message||'No fue posible enviar la solicitud')}finally{btn.disabled=false}
-  });
+  qs('#btnRemoveFamilyPhoto')?.addEventListener('click',async ()=>{try{await removeFamilyPatientPhoto(member)}catch(err){toast(err.message||'No fue posible eliminar la fotografía')}});
 }
 function renderFamilyCartilla(member,bundle,records){
   const host=qs('#familyCartillaHost');if(!host)return;
   const p={...(bundle?.patient||{}),name:(bundle?.patient?.name||member.name),birth:(bundle?.patient?.birth||member.dob),sex:(bundle?.patient?.sex||member.sex),curp:(bundle?.patient?.curp||member.curp),__portalVaccinations:portalRecords(records)};
   if(window.VATFamilyCartillas?.render){
     host.innerHTML=window.VATFamilyCartillas.render(p);
+    requestAnimationFrame(()=>window.VATFamilyCartillas?.bindVisible?.());
   }else{
     host.innerHTML='<div class="schedule-alert">No fue posible cargar la cartilla visual.</div>';
   }
 }
 function renderFamilyPortal(member,bundle,records){
-  const p=bundle?.patient||{};
+  const p=bundle?.patient||{},linked=!!bundle?.linked;
   const avatar=qs('#cardMemberAvatar');
-  if(avatar)avatar.innerHTML=p.patientPhoto?'<img class="member-avatar-photo" src="'+escapeHtml(p.patientPhoto)+'" alt="">':escapeHtml(familyAvatarFor(p,member));
+  if(avatar)avatar.innerHTML=p.patientPhoto?'<img class="member-avatar-photo" src="'+escapeHtml(p.patientPhoto)+'" alt="Foto del paciente">':escapeHtml(familyAvatarFor(p,member));
+  const name=qs('#cardMemberName');if(name)name.textContent=patientFullName(p,member);
+  const meta=qs('#cardMemberMeta');
+  if(meta){
+    const birth=p.birth||member.dob;
+    meta.innerHTML=
+      '<span><b>📅 Nacimiento:</b> '+escapeHtml(formatFamilyDate(birth))+'</span>'+
+      '<span><b>🎂 Edad:</b> '+escapeHtml(birth?(years(birth)+' años'):'No registrada')+'</span>'+
+      '<span><b>CURP:</b> '+escapeHtml(p.curp||member.curp||'No registrada')+'</span>'+
+      '<span><b>Tutor:</b> '+escapeHtml(p.tutor||p.guardian||p.parentName||'No registrado')+'</span>'+
+      '<span><b>Expediente:</b> '+escapeHtml(p.medicalRecordNumber||p.expediente||'—')+' · <b>Folio VAT:</b> '+escapeHtml(p.portalPatientCode||'—')+'</span>';
+  }
+  const linkBtn=qs('#btnLinkMember');if(linkBtn)linkBtn.classList.toggle('hidden',linked);
+  const linkedBadge=qs('#cardLinkedState');
+  if(linkedBadge){linkedBadge.textContent=linked?'Cartilla conectada':'Sin conectar';linkedBadge.classList.toggle('connected',linked)}
   renderFamilySummary(member,bundle,records||[]);
   renderFamilyAppointments(bundle);
   renderFamilyCover(member,bundle);
