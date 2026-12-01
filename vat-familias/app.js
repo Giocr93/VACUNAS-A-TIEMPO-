@@ -290,6 +290,54 @@ function renderFamilyCover(member,bundle){
       '<div><label>UBICACIÓN CENSAL</label><b>'+escapeHtml([p.ageb&&('AGEB '+p.ageb),p.sector&&('Sector '+p.sector),p.manzana&&('Mz '+p.manzana),p.casa&&('Casa '+p.casa)].filter(Boolean).join(' · ')||'Sin asignar')+'</b></div>'+
     '</div></div><div class="family-cover-note">Cartilla digital sincronizada con Vacunas a Tiempo.</div></section>';
 }
+async function saveFamilyProfile(member,patch){
+  if(!backendReady||!sb||!session?.user)throw new Error('Necesitas conexión para actualizar estos datos');
+  const {data,error}=await sb.rpc('family_member_update_portal_profile',{
+    p_family_member_id:member.id,
+    p_patch:patch
+  });
+  if(error)throw error;
+  if(!data?.ok)throw new Error(data?.error||'No fue posible guardar los datos');
+  return data;
+}
+async function submitFamilyContactForm(member,form){
+  const patch={
+    phone:form.phone.value.trim(),
+    addressStreet:form.addressStreet.value.trim(),
+    addressExt:form.addressExt.value.trim(),
+    addressNeighborhood:form.addressNeighborhood.value.trim(),
+    addressPostalCode:form.addressPostalCode.value.trim(),
+    addressMunicipality:form.addressMunicipality.value.trim(),
+    addressState:form.addressState.value.trim(),
+    bloodType:form.bloodType.value,
+    indigenousRecognition:form.indigenousRecognition.value===''?null:form.indigenousRecognition.value==='yes',
+    whatsappConsent:!!form.whatsappConsent.checked,
+    whatsappConsentUpdatedAt:new Date().toISOString(),
+    whatsappConsentSource:'vat_familias'
+  };
+  await saveFamilyProfile(member,patch);
+  toast('Datos de contacto actualizados');
+  await refreshUnifiedCard(member);
+}
+async function submitFamilyCorrectionForm(member,form){
+  const changes={};
+  for(const k of ['name','pat','mat','curp','birth','sex']){
+    const v=String(form.elements[k]?.value||'').trim();
+    if(v)changes[k]=v;
+  }
+  if(!Object.keys(changes).length)throw new Error('Escribe al menos un dato que necesite corrección');
+  const request={
+    id:'FDR-'+Date.now(),
+    status:'pending',
+    requestedAt:new Date().toISOString(),
+    changes,
+    note:String(form.note?.value||'').trim(),
+    source:'vat_familias'
+  };
+  await saveFamilyProfile(member,{familyDataChangeRequest:request});
+  toast('Solicitud enviada para revisión de enfermería');
+  await refreshUnifiedCard(member);
+}
 function renderFamilyData(member,bundle){
   const host=qs('#familyDataHost');if(!host)return;
   const p=bundle?.patient||{};
@@ -313,9 +361,47 @@ function renderFamilyData(member,bundle){
     ['Manzana',p.manzana||p.blockCode],
     ['Casa',p.casa||p.homeNumber]
   ];
+  const linked=!!bundle?.linked;
+  const pendingRequest=p.familyDataChangeRequest?.status==='pending'
+    ?'<div class="notice"><b>Solicitud pendiente de revisión.</b> Enfermería debe autorizar el cambio antes de modificar el expediente.</div>':'';
+  const edit=linked?'<details class="family-edit-block"><summary><b>Actualizar contacto y domicilio</b></summary>'+
+    '<form id="familyContactForm" class="form-grid">'+
+      '<label>Teléfono<input name="phone" inputmode="tel" value="'+escapeHtml(p.phone||state.account?.phone||'')+'"></label>'+
+      '<div class="two"><label>Calle<input name="addressStreet" value="'+escapeHtml(p.addressStreet||'')+'"></label><label>Número exterior<input name="addressExt" value="'+escapeHtml(p.addressExt||'')+'"></label></div>'+
+      '<label>Colonia / localidad<input name="addressNeighborhood" value="'+escapeHtml(p.addressNeighborhood||'')+'"></label>'+
+      '<div class="two"><label>Municipio<input name="addressMunicipality" value="'+escapeHtml(p.addressMunicipality||'')+'"></label><label>Estado<input name="addressState" value="'+escapeHtml(p.addressState||'')+'"></label></div>'+
+      '<label>Código postal<input name="addressPostalCode" maxlength="5" inputmode="numeric" value="'+escapeHtml(p.addressPostalCode||'')+'"></label>'+
+      '<div class="two"><label>Tipo de sangre<select name="bloodType"><option value="">Sin especificar</option>'+['O+','O-','A+','A-','B+','B-','AB+','AB-'].map(x=>'<option value="'+x+'" '+(String(p.bloodType||'')===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'+
+      '<label>¿Se reconoce indígena?<select name="indigenousRecognition"><option value="">Sin especificar</option><option value="yes" '+(p.indigenousRecognition===true?'selected':'')+'>Sí</option><option value="no" '+(p.indigenousRecognition===false?'selected':'')+'>No</option></select></label></div>'+
+      '<label class="check"><input name="whatsappConsent" type="checkbox" '+(p.whatsappConsent===true?'checked':'')+'><span>Autorizo recibir recordatorios de vacunación por WhatsApp cuando este servicio esté disponible.</span></label>'+
+      '<button class="primary full" type="submit">Guardar datos</button>'+
+    '</form></details>'+
+    '<details class="family-edit-block"><summary><b>Solicitar corrección de datos del expediente</b></summary>'+
+      pendingRequest+
+      '<p class="muted">Nombre, CURP, fecha de nacimiento y sexo no se cambian directamente. Envía una solicitud para que enfermería la revise.</p>'+
+      '<form id="familyCorrectionForm" class="form-grid">'+
+        '<div class="two"><label>Nombre(s)<input name="name"></label><label>Apellido paterno<input name="pat"></label></div>'+
+        '<div class="two"><label>Apellido materno<input name="mat"></label><label>CURP<input name="curp" maxlength="18"></label></div>'+
+        '<div class="two"><label>Fecha de nacimiento<input name="birth" type="date"></label><label>Sexo<select name="sex"><option value="">Sin cambio</option><option value="Femenino">Femenino</option><option value="Masculino">Masculino</option></select></label></div>'+
+        '<label>Motivo o aclaración<textarea name="note" rows="3" placeholder="Ej. El apellido materno está mal escrito."></textarea></label>'+
+        '<button class="secondary full" type="submit" '+(p.familyDataChangeRequest?.status==='pending'?'disabled':'')+'>Enviar solicitud a enfermería</button>'+
+      '</form></details>'
+    :'<div class="notice">Conecta esta cartilla con Vacunas a Tiempo para recuperar y actualizar los datos del expediente de la unidad de salud.</div>';
+
   host.innerHTML='<div class="family-data-card"><h3>Mis datos</h3><p class="muted">Los datos vinculados provienen del expediente de Vacunas a Tiempo. No tienes que volver a capturarlos.</p><div class="family-data-grid">'+
     rows.map(([k,v])=>'<div><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v||'No registrado')+'</strong></div>').join('')+
-    '</div></div>';
+    '</div>'+edit+'</div>';
+
+  qs('#familyContactForm')?.addEventListener('submit',async ev=>{
+    ev.preventDefault();
+    const btn=ev.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
+    try{await submitFamilyContactForm(member,ev.currentTarget)}catch(err){toast(err.message||'No fue posible guardar')}finally{btn.disabled=false}
+  });
+  qs('#familyCorrectionForm')?.addEventListener('submit',async ev=>{
+    ev.preventDefault();
+    const btn=ev.currentTarget.querySelector('button[type="submit"]');btn.disabled=true;
+    try{await submitFamilyCorrectionForm(member,ev.currentTarget)}catch(err){toast(err.message||'No fue posible enviar la solicitud')}finally{btn.disabled=false}
+  });
 }
 function renderFamilyCartilla(member,bundle,records){
   const host=qs('#familyCartillaHost');if(!host)return;
