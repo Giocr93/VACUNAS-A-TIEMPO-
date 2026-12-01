@@ -133,14 +133,16 @@ revoke all on function public.family_member_portal_bundle(uuid) from public,anon
 grant execute on function public.family_member_portal_bundle(uuid) to authenticated;
 
 create or replace function public.family_app_add_from_portal(
-  p_folio text,p_token text,p_relationship text default 'familiar'
+  p_folio text,
+  p_token text,
+  p_relationship text default 'familiar'
 ) returns jsonb
 language plpgsql
 security definer
 set search_path to 'public'
 as $$
 declare
-  uid uuid:=auth.uid();
+  uid uuid := auth.uid();
   acct public.family_accounts%rowtype;
   fa public.family_portal_access%rowtype;
   pr public.sync_records%rowtype;
@@ -152,37 +154,78 @@ declare
   birth_date date;
   sex_value text;
   curp_value text;
+  normalized_phone text;
+  resolved_unit_id uuid;
+  resolved_patient_record_id text;
+  resolved_folio text;
 begin
   if uid is null then return jsonb_build_object('ok',false,'error','not_authenticated'); end if;
   select a.* into acct from public.family_accounts a where a.user_id=uid limit 1;
   if not found then return jsonb_build_object('ok',false,'error','family_account_not_found'); end if;
-  if coalesce(length(trim(p_folio)),0)<4 or coalesce(length(trim(p_token)),0)<4 then return jsonb_build_object('ok',false,'error','invalid_credentials'); end if;
+  if coalesce(length(trim(p_folio)),0)<4 or coalesce(length(trim(p_token)),0)<4 then
+    return jsonb_build_object('ok',false,'error','invalid_credentials');
+  end if;
+  normalized_phone:=regexp_replace(trim(p_folio),'\\D','','g');
 
-  select a.* into fa from public.family_portal_access a
-  where a.active=true and upper(a.folio)=upper(trim(p_folio))
+  select a.* into fa
+  from public.family_portal_access a
+  where a.active=true
+    and upper(a.folio)=upper(trim(p_folio))
     and (a.access_token=trim(p_token) or coalesce(a.access_code,'')=trim(p_token))
   order by a.updated_at desc limit 1;
-  if not found then return jsonb_build_object('ok',false,'error','not_found'); end if;
 
-  select r.* into pr from public.sync_records r
-  where r.unit_id=fa.unit_id and r.entity='patients' and r.record_id=fa.patient_record_id and r.deleted=false limit 1;
-  if not found then return jsonb_build_object('ok',false,'error','patient_not_found'); end if;
+  if found then
+    resolved_unit_id:=fa.unit_id;
+    resolved_patient_record_id:=fa.patient_record_id;
+    resolved_folio:=fa.folio;
+    select r.* into pr from public.sync_records r
+    where r.unit_id=resolved_unit_id and r.entity='patients'
+      and r.record_id=resolved_patient_record_id and r.deleted=false limit 1;
+  else
+    select r.* into pr
+    from public.sync_records r
+    where r.entity='patients' and r.deleted=false
+      and (
+        upper(coalesce(r.payload->>'portalPatientCode',''))=upper(trim(p_folio))
+        or upper(coalesce(r.payload->>'curp',''))=upper(trim(p_folio))
+        or (
+          length(normalized_phone)>=10
+          and right(regexp_replace(coalesce(r.payload->>'phone',''),'\\D','','g'),10)=right(normalized_phone,10)
+        )
+      )
+      and (
+        coalesce(r.payload->>'portalAccessToken','')=trim(p_token)
+        or coalesce(r.payload->>'portalAccessCode','')=trim(p_token)
+      )
+      and coalesce((r.payload->>'portalAccessActive')::boolean,true)=true
+    order by r.updated_at desc limit 1;
+    if found then
+      resolved_unit_id:=pr.unit_id;
+      resolved_patient_record_id:=pr.record_id;
+      resolved_folio:=coalesce(nullif(pr.payload->>'portalPatientCode',''),upper(trim(p_folio)));
+    end if;
+  end if;
+
+  if pr.record_id is null then return jsonb_build_object('ok',false,'error','not_found'); end if;
 
   select p.* into cp from public.patients p
-  where p.unit_id=fa.unit_id and p.local_id=fa.patient_record_id and p.deleted=false limit 1;
+  where p.unit_id=resolved_unit_id and p.local_id=resolved_patient_record_id and p.deleted=false limit 1;
 
   select fm.id into existing_member
   from public.family_members fm join public.family_links fl on fl.family_member_id=fm.id
-  where fm.family_account_id=acct.id and fl.unit_id=fa.unit_id
-    and fl.patient_record_id=fa.patient_record_id and fl.status='aprobado' limit 1;
+  where fm.family_account_id=acct.id and fl.unit_id=resolved_unit_id
+    and fl.patient_record_id=resolved_patient_record_id and fl.status='aprobado' limit 1;
 
   if existing_member is not null then
-    return jsonb_build_object('ok',true,'existing',true,'family_member_id',existing_member,'patient_record_id',fa.patient_record_id,'unit_id',fa.unit_id,'folio',fa.folio);
+    return jsonb_build_object('ok',true,'existing',true,'family_member_id',existing_member,
+      'patient_record_id',resolved_patient_record_id,'unit_id',resolved_unit_id,'folio',resolved_folio);
   end if;
 
-  patient_name:=trim(concat_ws(' ',coalesce(pr.payload->>'name',cp.first_name),coalesce(pr.payload->>'pat',cp.paternal_surname),coalesce(pr.payload->>'mat',cp.maternal_surname)));
+  patient_name:=trim(concat_ws(' ',coalesce(pr.payload->>'name',cp.first_name),
+    coalesce(pr.payload->>'pat',cp.paternal_surname),coalesce(pr.payload->>'mat',cp.maternal_surname)));
   if patient_name='' then patient_name:='Integrante de la familia'; end if;
-  begin birth_date:=coalesce(nullif(pr.payload->>'birth','')::date,cp.birth_date); exception when others then birth_date:=cp.birth_date; end;
+  begin birth_date:=coalesce(nullif(pr.payload->>'birth','')::date,cp.birth_date);
+  exception when others then birth_date:=cp.birth_date; end;
   sex_value:=coalesce(nullif(pr.payload->>'sex',''),cp.sex);
   curp_value:=upper(coalesce(nullif(pr.payload->>'curp',''),cp.curp,''));
 
@@ -199,13 +242,14 @@ begin
     family_member_id,patient_id,unit_id,patient_record_id,link_method,status,
     requested_by,approved_by,requested_at,approved_at
   ) values (
-    member_id,cp.id,fa.unit_id,fa.patient_record_id,'qr','aprobado',uid,uid,now(),now()
+    member_id,cp.id,resolved_unit_id,resolved_patient_record_id,'portal_legacy','aprobado',
+    uid,uid,now(),now()
   ) returning id into link_id;
 
   return jsonb_build_object(
     'ok',true,'existing',false,'family_member_id',member_id,'link_id',link_id,
-    'patient_record_id',fa.patient_record_id,'patient_id',cp.id,'unit_id',fa.unit_id,
-    'patient_name',patient_name,'birth_date',birth_date,'sex',sex_value,'curp',curp_value,'folio',fa.folio
+    'patient_record_id',resolved_patient_record_id,'patient_id',cp.id,'unit_id',resolved_unit_id,
+    'patient_name',patient_name,'birth_date',birth_date,'sex',sex_value,'curp',curp_value,'folio',resolved_folio
   );
 end;
 $$;
@@ -232,7 +276,8 @@ declare
   allowed_keys text[]:=array[
     'addressStreet','addressExt','addressInt','addressNeighborhood','addressPostalCode',
     'addressMunicipality','addressState','phone','whatsappConsent','whatsappConsentUpdatedAt',
-    'whatsappConsentSource','indigenousRecognition','bloodType','familyDataChangeRequest'
+    'whatsappConsentSource','indigenousRecognition','bloodType','familyDataChangeRequest',
+    'patientPhoto','patientPhotoConsent','patientPhotoUpdatedAt'
   ];
 begin
   if uid is null then return jsonb_build_object('ok',false,'error','not_authenticated'); end if;
