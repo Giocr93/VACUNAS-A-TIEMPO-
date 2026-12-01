@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-labelledby="t d">
+<title id="t">Vacunas a Tiempo Familias</title>
+<desc id="d">Portada familiar de Vacunas a Tiempo</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#dff7ff"/>
+    <stop offset=".48" stop-color="#eefcf7"/>
+    <stop offset="1" stop-color="#fff0f6"/>
+  </linearGradient>
+  <linearGradient id="brand" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#0b77bd"/>
+    <stop offset="1" stop-color="#16a7c8"/>
+  </linearGradient>
+  <filter id="shadow"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-opacity=".16"/></filter>
+</defs>
+<rect width="1200" height="560" rx="42" fill="url(#bg)"/>
+<circle cx="1060" cy="95" r="120" fill="#fff" opacity=".45"/>
+<circle cx="120" cy="470" r="160" fill="#fff" opacity=".5"/>
+<g transform="translate(80 65)" filter="url(#shadow)">
+  <rect x="0" y="0" width="470" height="430" rx="34" fill="#fff" opacity=".94"/>
+  <g transform="translate(45 45)">
+    <g transform="translate(25 5)">
+      <circle cx="90" cy="75" r="55" fill="#f3c7a9"/>
+      <path d="M36 72c5-55 103-75 111 0-18-12-33-20-54-20-22 0-39 6-57 20z" fill="#3b2c28"/>
+      <rect x="42" y="135" width="96" height="130" rx="46" fill="#2f8fcb"/>
+    </g>
+    <g transform="translate(155 0)">
+      <circle cx="90" cy="75" r="55" fill="#eec1a2"/>
+      <path d="M38 68c8-64 101-70 106 4-17-14-33-22-52-22-20 0-36 6-54 18z" fill="#2a2626"/>
+      <path d="M42 130h96v135H42z" rx="46" fill="#ea6f9d"/>
+      <circle cx="140" cy="22" r="12" fill="#f06c9e"/>
+    </g>
+    <g transform="translate(282 38)">
+      <circle cx="70" cy="70" r="47" fill="#f0c39f"/>
+      <path d="M27 66c10-50 81-57 88 0-14-10-25-16-43-16-17 0-31 4-45 16z" fill="#6a4938"/>
+      <rect x="30" y="120" width="80" height="108" rx="38" fill="#e64a4a"/>
+    </g>
+    <g transform="translate(70 210)">
+      <circle cx="60" cy="60" r="42" fill="#efc19f"/>
+      <path d="M23 58c9-44 71-50 75 0-12-8-23-13-37-13-15 0-26 4-38 13z" fill="#3b2c28"/>
+      <rect x="25" y="104" width="72" height="92" rx="34" fill="#5aa8df"/>
+    </g>
+    <g transform="translate(200 215)">
+      <circle cx="58" cy="58" r="40" fill="#f2c8a9"/>
+      <path d="M22 55c7-44 70-48 74 1-11-9-22-13-36-13-15 0-26 4-38 12z" fill="#6e4c3b"/>
+      <rect x="23" y="100" width="70" height="88" rx="32" fill="#f3b84c"/>
+    </g>
+    <g transform="translate(300 225)">
+      <circle cx="48" cy="48" r="34" fill="#f1c7a8"/>
+      <path d="M19 45c7-35 57-40 60 1-9-8-17-11-29-11-12 0-21 3-31 10z" fill="#3d2d29"/>
+      <rect x="18" y="85" width="60" height="72" rx="28" fill="#f08bb2"/>
+    </g>
+  </g>
+</g>
+<g transform="translate(610 115)">
+  <g transform="translate(0 0)">
+    <rect x="0" y="0" width="86" height="116" rx="24" fill="#fff" stroke="#0b77bd" stroke-width="8"/>
+    <rect x="18" y="22" width="50" height="45" rx="8" fill="#dff3ff"/>
+    <path d="M43 28v34M26 45h34" stroke="#0b77bd" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="28" cy="86" r="5" fill="#1e3a4a"/>
+    <circle cx="58" cy="86" r="5" fill="#1e3a4a"/>
+    <path d="M30 99c8 8 18 8 26 0" fill="none" stroke="#1e3a4a" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <text x="112" y="54" font-family="Arial, Helvetica, sans-serif" font-size="54" font-weight="900" fill="#0b77bd">Vacunas a Tiempo</text>
+  <path d="M115 79c165 30 354 22 470-8" fill="none" stroke="#4caf50" stroke-width="10" stroke-linecap="round"/>
+  <rect x="112" y="102" width="245" height="58" rx="29" fill="#e84d96"/>
+  <text x="235" y="142" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="800" fill="#fff">Familias</text>
+  <text x="0" y="225" font-family="Arial, Helvetica, sans-serif" font-size="27" font-weight="700" fill="#17405a">Tu cartilla de vacunación, siempre contigo</text>
+  <text x="0" y="272" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#526b78">Un solo lugar para consultar cartillas, próximas vacunas,</text>
+  <text x="0" y="305" font-family="Arial, Helvetica, sans-serif" font-size="22" fill="#526b78">citas, historial y datos de toda tu familia.</text>
+</g>
+</svg>
