@@ -1,0 +1,43 @@
+name: Package VAT Familias Netlify
+
+on:
+  push:
+    branches:
+      - feature/vat-familias-mvp
+    paths:
+      - 'vat-familias/**'
+      - '.github/workflows/package-vat-familias.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate required files
+        run: |
+          test -f vat-familias/index.html
+          test -f vat-familias/app.js
+          test -f vat-familias/cartillas.js
+          test -f vat-familias/vat-clinical-engine.js
+          test -f vat-familias/_redirects
+          test -f vat-familias/_headers
+
+      - name: Package Netlify-ready site
+        run: |
+          mkdir -p dist/VAT_Familias_Netlify
+          cp -a vat-familias/. dist/VAT_Familias_Netlify/
+          cd dist
+          zip -r VAT_Familias_Netlify_Final.zip VAT_Familias_Netlify
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: VAT_Familias_Netlify_Final
+          path: dist/VAT_Familias_Netlify_Final.zip
+          if-no-files-found: error
