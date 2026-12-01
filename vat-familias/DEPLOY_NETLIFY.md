@@ -4,11 +4,11 @@
 Publica **únicamente el contenido de la carpeta `vat-familias/`**.
 No publiques ni reemplaces el sitio profesional de Vacunas a Tiempo.
 
-## Opción A · Arrastrar ZIP/carpeta en Netlify
-1. Descomprime el paquete final.
-2. En Netlify crea un sitio nuevo, separado de `vacunasatiempo.netlify.app`.
-3. Arrastra la carpeta `vat-familias` o su contenido al área de despliegue.
-4. Netlify debe servir `index.html` en la raíz.
+## Opción A · ZIP directo (la más sencilla)
+1. En Netlify crea un sitio nuevo, separado de `vacunasatiempo.netlify.app`.
+2. Usa el archivo **VAT_Familias_Netlify_Directo.zip** del paquete final.
+3. Ese ZIP ya tiene `index.html`, `_redirects`, `_headers` y todos los recursos en la raíz; está preparado para despliegue manual directo.
+4. No uses el ZIP del repositorio completo ni reemplaces el sitio profesional.
 
 ## Opción B · Conectar GitHub
 Repositorio: `Giocr93/VACUNAS-A-TIEMPO-`
