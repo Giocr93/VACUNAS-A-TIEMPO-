@@ -1,4 +1,4 @@
-const CACHE='vat-familias-mvp-v9';
+const CACHE='vat-familias-beta-netlify-v1';
 const ASSETS=[
   './','./index.html','./styles.css','./app.js','./manifest.webmanifest','./portada-familias.svg','./icon.svg','./icon-192.png','./icon-512.png',
   '../shared/vat-clinical-engine.js','./vendor/jsQR.js'
