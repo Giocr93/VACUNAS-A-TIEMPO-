@@ -1,4 +1,4 @@
-const CACHE='vat-familias-beta-netlify-v3';
+const CACHE='vat-familias-beta-netlify-v4';
 const ASSETS=[
   './',
   './index.html',
@@ -11,6 +11,7 @@ const ASSETS=[
   './icon-512.png',
   './vat-clinical-engine.js',
   './cartillas.js',
+  './portal-cover.js',
   './vendor/jsQR.js',
   './vendor/qr-local.js'
 ];
