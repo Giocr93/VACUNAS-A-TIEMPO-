@@ -274,9 +274,9 @@ declare
   merged jsonb;
   k text;
   allowed_keys text[]:=array[
-    'addressStreet','addressExt','addressInt','addressNeighborhood','addressPostalCode',
-    'addressMunicipality','addressState','phone','whatsappConsent','whatsappConsentUpdatedAt',
-    'whatsappConsentSource','indigenousRecognition','bloodType','familyDataChangeRequest',
+    'phone',
+    'whatsappConsent','whatsappConsentUpdatedAt','whatsappConsentSource',
+    'indigenousRecognition','bloodType','familyDataChangeRequest',
     'patientPhoto','patientPhotoConsent','patientPhotoUpdatedAt'
   ];
 begin
