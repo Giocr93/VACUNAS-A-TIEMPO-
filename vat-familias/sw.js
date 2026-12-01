@@ -1,6 +1,6 @@
-const CACHE='vat-familias-mvp-v8';
+const CACHE='vat-familias-mvp-v9';
 const ASSETS=[
-  './','./index.html','./styles.css','./app.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png',
+  './','./index.html','./styles.css','./app.js','./manifest.webmanifest','./portada-familias.svg','./icon.svg','./icon-192.png','./icon-512.png',
   '../shared/vat-clinical-engine.js','./vendor/jsQR.js'
 ];
 
