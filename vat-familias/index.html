@@ -228,7 +228,8 @@
           <div>
             <p class="eyebrow">VACUNAS A TIEMPO · FAMILIAS</p>
             <h2 id="cardMemberName"></h2>
-            <p id="cardMemberMeta" class="muted"></p>
+            <div id="cardLinkedState" class="family-link-state">Sin conectar</div>
+            <p id="cardMemberMeta" class="muted family-patient-meta"></p>
           </div>
           <div id="cardMemberAvatar" class="avatar">🧒</div>
         </div>
@@ -237,7 +238,6 @@
           <button id="btnAddVaccine" class="primary" type="button">+ Registrar vacuna</button>
           <button id="btnLinkMember" class="secondary" type="button">Conectar con su cartilla del centro de salud</button>
           <button id="btnReminders" class="secondary" type="button">🔔 Recordatorios</button>
-          <button id="btnPrintFamily" class="ghost" type="button">🖨️ Imprimir / PDF</button>
         </div>
 
         <nav class="family-tabs" aria-label="Secciones de la cartilla">
@@ -561,6 +561,7 @@
   <script src="./vendor/qr-local.js"></script>
   <script src="./vat-clinical-engine.js"></script>
   <script src="./cartillas.js"></script>
+  <script src="./portal-cover.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
