@@ -270,11 +270,20 @@ function renderFamilyAppointments(bundle){
 async function resizeFamilyPatientPhoto(file){
   if(!file||!file.type?.startsWith('image/'))throw new Error('Selecciona una fotografía válida');
   if(file.size>12*1024*1024)throw new Error('La fotografía es demasiado grande');
-  const bitmap=await createImageBitmap(file);
-  const max=520,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
-  const w=Math.max(1,Math.round(bitmap.width*scale)),h=Math.max(1,Math.round(bitmap.height*scale));
+  let source=null,width=0,height=0,cleanup=()=>{};
+  if(typeof createImageBitmap==='function'){
+    source=await createImageBitmap(file);width=source.width;height=source.height;cleanup=()=>source.close?.();
+  }else{
+    const url=URL.createObjectURL(file);
+    source=await new Promise((resolve,reject)=>{
+      const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('No fue posible abrir la fotografía'));img.src=url;
+    });
+    width=source.naturalWidth||source.width;height=source.naturalHeight||source.height;cleanup=()=>URL.revokeObjectURL(url);
+  }
+  const max=520,scale=Math.min(1,max/Math.max(width,height));
+  const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
-  canvas.getContext('2d').drawImage(bitmap,0,0,w,h);bitmap.close?.();
+  canvas.getContext('2d').drawImage(source,0,0,w,h);cleanup();
   return canvas.toDataURL('image/jpeg',0.78);
 }
 async function saveFamilyPatientPhoto(member,file){
@@ -307,6 +316,10 @@ function printFamilyPanel(panelName){
   document.body.dataset.familyPrintPanel=panelName;
   window.print();
   setTimeout(()=>delete document.body.dataset.familyPrintPanel,500);
+}
+function printActiveFamilyPanel(){
+  const active=document.querySelector('[data-family-tab].active')?.dataset?.familyTab||'summary';
+  printFamilyPanel(active);
 }
 
 function renderFamilyCover(member,bundle){
