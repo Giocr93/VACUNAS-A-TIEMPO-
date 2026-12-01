@@ -226,3 +226,17 @@ button{cursor:pointer}.shell{max-width:820px;margin:auto;padding:16px 16px 48px}
  body[data-family-print-panel="cover"] .family-cover-actions{display:none!important}
  body[data-family-print-panel="cover"] .family-cover{box-shadow:none}
 }
+
+@media print{
+ body[data-family-print-panel] .family-tab-panel{display:none!important}
+ body[data-family-print-panel="summary"] [data-family-panel="summary"],
+ body[data-family-print-panel="cartilla"] [data-family-panel="cartilla"],
+ body[data-family-print-panel="appointments"] [data-family-panel="appointments"],
+ body[data-family-print-panel="history"] [data-family-panel="history"],
+ body[data-family-print-panel="cover"] [data-family-panel="cover"],
+ body[data-family-print-panel="data"] [data-family-panel="data"]{display:block!important}
+ body[data-family-print-panel] .family-tabs,
+ body[data-family-print-panel] .quick-actions,
+ body[data-family-print-panel] .back,
+ body[data-family-print-panel] .top-actions{display:none!important}
+}
