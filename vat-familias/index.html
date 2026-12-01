@@ -215,45 +215,76 @@
     </section>
 
     <section id="viewCard" class="view">
-      <div class="card">
+      <div class="card family-portal-card">
         <button class="back" data-back="home" type="button">← Mi familia</button>
         <div class="card-head">
           <div>
-            <p class="eyebrow">CARTILLA DIGITAL</p>
+            <p class="eyebrow">VACUNAS A TIEMPO · FAMILIAS</p>
             <h2 id="cardMemberName"></h2>
             <p id="cardMemberMeta" class="muted"></p>
           </div>
-          <div class="avatar">🧒</div>
-        </div>
-
-        <div class="legend">
-          <span class="status family">Familia</span>
-          <span class="status pending">Pendiente</span>
-          <span class="status verified">Verificada</span>
-          <span class="status professional">Unidad de salud</span>
+          <div id="cardMemberAvatar" class="avatar">🧒</div>
         </div>
 
         <div class="quick-actions">
           <button id="btnAddVaccine" class="primary" type="button">+ Registrar vacuna</button>
-          <button id="btnLinkMember" class="secondary" type="button">Vincular con VAT</button>
+          <button id="btnLinkMember" class="secondary" type="button">Conectar con su cartilla del centro de salud</button>
           <button id="btnReminders" class="secondary" type="button">🔔 Recordatorios</button>
         </div>
 
-        <section id="schedulePanel" class="schedule-panel">
-          <div class="schedule-loading">Calculando próximas vacunas…</div>
+        <nav class="family-tabs" aria-label="Secciones de la cartilla">
+          <button type="button" class="active" data-family-tab="summary">Resumen</button>
+          <button type="button" data-family-tab="cartilla">Cartilla</button>
+          <button type="button" data-family-tab="appointments">Citas</button>
+          <button type="button" data-family-tab="history">Historial</button>
+          <button type="button" data-family-tab="cover">Carátula</button>
+          <button type="button" data-family-tab="data">Mis datos</button>
+        </nav>
+
+        <section class="family-tab-panel active" data-family-panel="summary">
+          <section id="schedulePanel" class="schedule-panel">
+            <div class="schedule-loading">Calculando próximas vacunas…</div>
+          </section>
+          <div id="familySummaryCards" class="family-summary-cards"></div>
         </section>
 
-        <div class="section-title">
-          <div>
-            <p class="eyebrow">CARTILLA DIGITAL</p>
-            <h3>Esquema de vacunación</h3>
+        <section class="family-tab-panel" data-family-panel="cartilla">
+          <div class="section-title">
+            <div>
+              <p class="eyebrow">CARTILLA NACIONAL DE SALUD</p>
+              <h3>Cartilla por etapa de vida</h3>
+            </div>
+            <span id="cardSyncState" class="muted small-text"></span>
           </div>
-          <span id="cardSyncState" class="muted small-text"></span>
-        </div>
-        <div id="vaccineList" class="vaccine-list"></div>
-        <div id="emptyVaccines" class="empty-inline">
-          <p>No hay vacunas capturadas todavía.</p>
-        </div>
+          <div id="familyCartillaHost" class="family-cartilla-host">
+            <div class="schedule-loading">Cargando cartilla…</div>
+          </div>
+        </section>
+
+        <section class="family-tab-panel" data-family-panel="appointments">
+          <div class="section-title"><div><p class="eyebrow">CITAS</p><h3>Próximas citas</h3></div></div>
+          <div id="familyAppointments" class="family-list"></div>
+        </section>
+
+        <section class="family-tab-panel" data-family-panel="history">
+          <div class="legend">
+            <span class="status family">Familia</span>
+            <span class="status pending">Pendiente</span>
+            <span class="status verified">Verificada</span>
+            <span class="status professional">Unidad de salud</span>
+          </div>
+          <div class="section-title"><div><p class="eyebrow">HISTORIAL</p><h3>Vacunas registradas</h3></div></div>
+          <div id="vaccineList" class="vaccine-list"></div>
+          <div id="emptyVaccines" class="empty-inline"><p>No hay vacunas capturadas todavía.</p></div>
+        </section>
+
+        <section class="family-tab-panel" data-family-panel="cover">
+          <div id="familyCoverHost"></div>
+        </section>
+
+        <section class="family-tab-panel" data-family-panel="data">
+          <div id="familyDataHost"></div>
+        </section>
       </div>
     </section>
 
@@ -519,7 +550,8 @@
   <div id="toast" class="toast" role="status"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./vendor/jsQR.js"></script>
-  <script src="../shared/vat-clinical-engine.js"></script>
+  <script src="./vat-clinical-engine.js"></script>
+  <script src="./cartillas.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
