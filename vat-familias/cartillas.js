@@ -87,6 +87,67 @@ const SETS={
  ]}
 };
 
+let currentZoom=.85;
+function defaultZoom(){
+ if(matchMedia('(max-width:700px) and (orientation:portrait)').matches)return .55;
+ if(matchMedia('(max-width:700px) and (orientation:landscape)').matches)return .88;
+ return .85;
+}
+function setZoom(value,{keepCenter=false}={}){
+ const viewport=document.getElementById('familyCartillaViewport');
+ const stageEl=document.getElementById('familyCartillaStage');
+ const content=document.getElementById('familyCartillaContent');
+ if(!viewport||!stageEl||!content)return;
+ const old=currentZoom||defaultZoom(),z=Math.max(.45,Math.min(1.15,Number(value)||defaultZoom()));
+ const centerX=viewport.scrollLeft+viewport.clientWidth/2;
+ const centerY=viewport.scrollTop+viewport.clientHeight/2;
+ currentZoom=z;
+ content.style.transform='scale('+z+')';
+ content.style.transformOrigin='top left';
+ content.style.width='1180px';
+ requestAnimationFrame(()=>{
+   const naturalW=Math.max(1180,content.scrollWidth||1180);
+   const naturalH=Math.max(700,content.scrollHeight||700);
+   stageEl.style.width=Math.ceil(naturalW*z)+'px';
+   stageEl.style.height=Math.ceil(naturalH*z)+'px';
+   viewport.dataset.zoom=String(z);
+   const pct=document.getElementById('familyCartillaZoomPct');if(pct)pct.textContent=Math.round(z*100)+'%';
+   document.querySelectorAll('[data-cartilla-zoom]').forEach(b=>b.classList.toggle('active',Math.abs(Number(b.dataset.cartillaZoom)-z)<.01));
+   if(keepCenter){
+     viewport.scrollLeft=Math.max(0,(centerX/old)*z-viewport.clientWidth/2);
+     viewport.scrollTop=Math.max(0,(centerY/old)*z-viewport.clientHeight/2);
+   }
+ });
+}
+function fitZoom(){
+ const viewport=document.getElementById('familyCartillaViewport');
+ if(!viewport)return;
+ const z=Math.max(.45,Math.min(1.15,(viewport.clientWidth-10)/1180));
+ setZoom(z);
+}
+function bindVisible(){
+ const viewport=document.getElementById('familyCartillaViewport');
+ if(!viewport||viewport.dataset.bound==='1')return;
+ viewport.dataset.bound='1';
+ let startDist=0,startZoom=currentZoom;
+ const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+ viewport.addEventListener('touchstart',e=>{
+   if(e.touches.length===2){startDist=dist(e.touches);startZoom=currentZoom;e.preventDefault()}
+ },{passive:false});
+ viewport.addEventListener('touchmove',e=>{
+   if(e.touches.length===2&&startDist){
+     const z=startZoom*(dist(e.touches)/startDist);
+     setZoom(z,{keepCenter:true});
+     e.preventDefault();
+   }
+ },{passive:false});
+ viewport.addEventListener('touchend',e=>{if(e.touches.length<2)startDist=0},{passive:true});
+ document.getElementById('familyCartillaZoomMinus')?.addEventListener('click',()=>setZoom(currentZoom-.10,{keepCenter:true}));
+ document.getElementById('familyCartillaZoomPlus')?.addEventListener('click',()=>setZoom(currentZoom+.10,{keepCenter:true}));
+ document.getElementById('familyCartillaZoomFit')?.addEventListener('click',fitZoom);
+ document.querySelectorAll('[data-cartilla-zoom]').forEach(b=>b.addEventListener('click',()=>setZoom(Number(b.dataset.cartillaZoom))));
+ setZoom(defaultZoom());
+}
 function render(p){
  const s=stage(p);
  const title=s==='child'?'NIÑAS Y NIÑOS DE 0 A 9 AÑOS':SETS[s]?.title||'CARTILLA POR ETAPA DE VIDA';
@@ -94,11 +155,23 @@ function render(p){
  const left=s==='child'?CHILD_LEFT:SETS[s]?.left||[];
  const right=s==='child'?CHILD_RIGHT:SETS[s]?.right||[];
  const applied=apps(p).filter(x=>x.date).length;
- return '<section class="family-cartilla '+theme+'" data-stage="'+s+'">'+
+ const inner='<section class="family-cartilla '+theme+'" data-stage="'+s+'">'+
  '<div class="cartilla-stage-title">CARTILLA NACIONAL DE SALUD · '+esc(title)+'</div>'+
  '<div class="cartilla-summary"><span><b>'+applied+'</b> aplicaciones registradas</span><span><i class="dot unit"></i> Unidad de salud</span><span><i class="dot verified"></i> Familia verificada</span><span><i class="dot pending"></i> Pendiente de revisión</span></div>'+
  '<div class="cartilla-book"><article class="cartilla-page"><h2>ESQUEMA DE</h2>'+table(p,left)+'</article><article class="cartilla-page"><h2>VACUNACIÓN*</h2>'+table(p,right)+'</article></div>'+
  '<p class="cartilla-note">Adaptación digital de la cartilla por etapa de vida. Conserva tu Cartilla Nacional de Salud y sigue las indicaciones de tu unidad.</p></section>';
+ return '<section class="vat-family-cartilla-section">'+
+ '<div class="vat-family-cartilla-toolbar no-print"><b>Vista de cartilla</b><span>Desliza, pellizca con dos dedos o cambia el tamaño:</span>'+
+ '<button id="familyCartillaZoomMinus" type="button" aria-label="Alejar">−</button>'+
+ '<b id="familyCartillaZoomPct">85%</b>'+
+ '<button id="familyCartillaZoomPlus" type="button" aria-label="Acercar">+</button>'+
+ '<button type="button" data-cartilla-zoom="0.55">55%</button>'+
+ '<button type="button" data-cartilla-zoom="0.75">75%</button>'+
+ '<button type="button" data-cartilla-zoom="1">100%</button>'+
+ '<button id="familyCartillaZoomFit" type="button">Ajustar a pantalla</button></div>'+
+ '<div id="familyCartillaViewport" class="vat-family-clinical-cartilla">'+
+ '<div id="familyCartillaStage" class="vat-family-cartilla-stage">'+
+ '<div id="familyCartillaContent" class="vat-family-cartilla-content">'+inner+'</div></div></div></section>';
 }
-window.VATFamilyCartillas={render,stage,ageYears};
+window.VATFamilyCartillas={render,stage,ageYears,setZoom,fitZoom,bindVisible};
 })();
