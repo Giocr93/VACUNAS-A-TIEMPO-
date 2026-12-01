@@ -32,12 +32,16 @@ jobs:
         run: |
           mkdir -p dist/VAT_Familias_Netlify
           cp -a vat-familias/. dist/VAT_Familias_Netlify/
-          cd dist
-          zip -r VAT_Familias_Netlify_Final.zip VAT_Familias_Netlify
+          cd dist/VAT_Familias_Netlify
+          zip -r ../VAT_Familias_Netlify_Directo.zip .
+          cd ..
+          zip -r VAT_Familias_Netlify_Con_Carpeta.zip VAT_Familias_Netlify
 
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:
           name: VAT_Familias_Netlify_Final
-          path: dist/VAT_Familias_Netlify_Final.zip
+          path: |
+            dist/VAT_Familias_Netlify_Directo.zip
+            dist/VAT_Familias_Netlify_Con_Carpeta.zip
           if-no-files-found: error
