@@ -1,7 +1,17 @@
-const CACHE='vat-familias-beta-netlify-v1';
+const CACHE='vat-familias-beta-netlify-v2';
 const ASSETS=[
-  './','./index.html','./styles.css','./app.js','./manifest.webmanifest','./portada-familias.svg','./icon.svg','./icon-192.png','./icon-512.png',
-  '../shared/vat-clinical-engine.js','./vendor/jsQR.js'
+  './',
+  './index.html',
+  './styles.css',
+  './app.js',
+  './manifest.webmanifest',
+  './portada-familias.svg',
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './vat-clinical-engine.js',
+  './cartillas.js',
+  './vendor/jsQR.js'
 ];
 
 self.addEventListener('install',event=>{
@@ -27,19 +37,23 @@ self.addEventListener('fetch',event=>{
   const url=new URL(request.url);
   if(url.origin!==self.location.origin)return;
 
-  const isAppAsset=ASSETS.some(asset=>{
-    const absolute=new URL(asset,self.location.href).href;
-    return url.href===absolute || (asset==='./' && url.pathname.endsWith('/vat-familias/'));
-  });
-  if(!isAppAsset)return;
+  if(request.mode==='navigate'){
+    event.respondWith(
+      fetch(request).then(response=>{
+        if(response?.ok)caches.open(CACHE).then(cache=>cache.put('./index.html',response.clone()));
+        return response;
+      }).catch(()=>caches.match('./index.html'))
+    );
+    return;
+  }
+
+  const isAsset=ASSETS.some(asset=>url.href===new URL(asset,self.location.href).href);
+  if(!isAsset)return;
 
   event.respondWith(
     caches.match(request).then(cached=>{
       const network=fetch(request).then(response=>{
-        if(response && response.ok){
-          const copy=response.clone();
-          caches.open(CACHE).then(cache=>cache.put(request,copy));
-        }
+        if(response?.ok)caches.open(CACHE).then(cache=>cache.put(request,response.clone()));
         return response;
       }).catch(()=>cached);
       return cached||network;
