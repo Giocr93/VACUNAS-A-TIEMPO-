@@ -197,21 +197,183 @@ function unifiedRecordsFromInput(input,member){
   });
 }
 
+
+async function getPortalBundle(member){
+  if(!member)return {ok:false,linked:false};
+  if(backendReady && sb && session?.user && navigator.onLine){
+    const {data,error}=await sb.rpc('family_member_portal_bundle',{p_family_member_id:member.id});
+    if(error)throw error;
+    if(!data?.ok)throw new Error(data?.error||'No fue posible cargar el portal familiar');
+    member.portalBundleCache=data;
+    member.portalBundleAt=new Date().toISOString();
+    save();
+    return data;
+  }
+  return member.portalBundleCache||{ok:true,linked:false,patient:null,vaccinations:[],appointments:[]};
+}
+
+function familyAvatarFor(patient,member){
+  const birth=patient?.birth||member?.dob||'';
+  const y=birth?years(birth):null;
+  const sex=String(patient?.sex||member?.sex||'').toLowerCase();
+  const female=/f|femen|mujer/.test(sex);
+  if(y===null||y==='')return female?'👩':'👤';
+  if(Number(y)<2)return '👶';
+  if(Number(y)<10)return female?'👧':'👦';
+  if(Number(y)<20)return female?'👧':'👦';
+  if(Number(y)<60)return female?'👩':'👨';
+  return female?'👵':'👴';
+}
+
+function patientFullName(p,member){
+  const parts=[p?.name,p?.pat,p?.mat].filter(Boolean).map(x=>String(x).trim()).filter(Boolean);
+  return parts.join(' ')||member?.name||'Integrante de la familia';
+}
+function formatFamilyDate(v){
+  if(!v)return 'No registrada';
+  try{return new Date(String(v).slice(0,10)+'T12:00:00').toLocaleDateString('es-MX',{day:'2-digit',month:'long',year:'numeric'})}catch{return String(v)}
+}
+function portalRecords(records){
+  return (records||[]).map(v=>({
+    id:v.id,
+    vaccine:v.name||v.vaccine||'',
+    dose:v.dose||'',
+    date:v.date||'',
+    lot:v.lot||'',
+    healthUnit:v.institution||v.healthUnit||'',
+    institution:v.institution||v.healthUnit||'',
+    source:v.source||'familia',
+    verification_status:v.status||v.verification_status||'',
+    linkedVaccinationId:v.linkedVaccinationId||null,
+    appliedHere:v.source==='profesional'
+  }));
+}
+function nextFamilyAppointment(items){
+  const today=new Date().toISOString().slice(0,10);
+  return [...(items||[])].filter(a=>String(a.date||'')>=today && !/cancel|atendid/i.test(String(a.status||''))).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')))[0]||null;
+}
+function renderFamilySummary(member,bundle,records){
+  const host=qs('#familySummaryCards');if(!host)return;
+  const appts=bundle?.appointments||[],next=nextFamilyAppointment(appts);
+  const linked=!!bundle?.linked;
+  host.innerHTML=
+    '<article><span>Cartilla del centro de salud</span><strong>'+(linked?'Conectada':'Sin conectar')+'</strong><small>'+(linked?'Los registros profesionales se muestran automáticamente.':'Puedes conectarla con QR o folio.')+'</small></article>'+
+    '<article><span>Vacunas registradas</span><strong>'+records.length+'</strong><small>Incluye unidad de salud y registros familiares.</small></article>'+
+    '<article><span>Próxima cita</span><strong>'+(next?escapeHtml(formatFamilyDate(next.date)):'Sin cita programada')+'</strong><small>'+(next?escapeHtml(next.reason||next.service||'Seguimiento de vacunación'):'Puedes consultar tus próximas vacunas arriba.')+'</small></article>';
+}
+function renderFamilyAppointments(bundle){
+  const host=qs('#familyAppointments');if(!host)return;
+  const list=[...(bundle?.appointments||[])].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+  if(!list.length){host.innerHTML='<div class="empty-inline"><p>No hay citas registradas para este integrante.</p></div>';return}
+  host.innerHTML=list.map(a=>'<article><div><strong>'+escapeHtml(formatFamilyDate(a.date))+'</strong><p>'+escapeHtml(a.reason||a.service||a.notes||'Seguimiento de vacunación')+'</p></div><span class="status professional">'+escapeHtml(a.status||'Programada')+'</span></article>').join('');
+}
+function renderFamilyCover(member,bundle){
+  const host=qs('#familyCoverHost');if(!host)return;
+  const p=bundle?.patient||{};
+  const name=patientFullName(p,member),birth=p.birth||member.dob,sex=p.sex||member.sex,curp=p.curp||member.curp||'';
+  const stage=window.VATFamilyCartillas?.stage?.({birth,sex})||'unknown';
+  const stageLabel={child:'Niña/o de 0 a 9 años',adolescent:'Adolescente de 10 a 19 años',woman:'Mujer de 20 a 59 años',man:'Hombre de 20 a 59 años',older:'Persona adulta mayor'}[stage]||'Cartilla familiar';
+  const address=[p.addressStreet,p.addressExt,p.addressNeighborhood,p.addressMunicipality,p.addressState,p.addressPostalCode].filter(Boolean).join(', ');
+  const avatar=familyAvatarFor(p,member);
+  host.innerHTML='<section class="family-cover '+stage+'">'+
+    '<div class="family-cover-head"><div><span>VACUNAS A TIEMPO</span><strong>'+escapeHtml(stageLabel)+'</strong></div><div class="family-cover-mark">💉</div></div>'+
+    '<div class="family-cover-body"><div class="family-cover-photo">'+(p.patientPhoto?'<img src="'+escapeHtml(p.patientPhoto)+'" alt="Foto de '+escapeHtml(name)+'">':avatar)+'</div>'+
+    '<div class="family-cover-fields">'+
+      '<div class="wide"><label>NOMBRE</label><b>'+escapeHtml(name)+'</b></div>'+
+      '<div><label>FECHA DE NACIMIENTO</label><b>'+escapeHtml(formatFamilyDate(birth))+'</b></div>'+
+      '<div><label>SEXO</label><b>'+escapeHtml(sex||'No registrado')+'</b></div>'+
+      '<div><label>CURP</label><b>'+escapeHtml(curp||'No registrada')+'</b></div>'+
+      '<div><label>FOLIO VAT</label><b>'+escapeHtml(p.portalPatientCode||'No registrado')+'</b></div>'+
+      '<div class="wide"><label>MADRE, PADRE O TUTOR</label><b>'+escapeHtml(p.guardian||p.tutor||p.parentName||state.account?.name||'No registrado')+'</b></div>'+
+      '<div class="wide"><label>DOMICILIO</label><b>'+escapeHtml(address||'No registrado')+'</b></div>'+
+      '<div><label>TELÉFONO</label><b>'+escapeHtml(p.phone||state.account?.phone||'No registrado')+'</b></div>'+
+      '<div><label>UBICACIÓN CENSAL</label><b>'+escapeHtml([p.ageb&&('AGEB '+p.ageb),p.sector&&('Sector '+p.sector),p.manzana&&('Mz '+p.manzana),p.casa&&('Casa '+p.casa)].filter(Boolean).join(' · ')||'Sin asignar')+'</b></div>'+
+    '</div></div><div class="family-cover-note">Cartilla digital sincronizada con Vacunas a Tiempo.</div></section>';
+}
+function renderFamilyData(member,bundle){
+  const host=qs('#familyDataHost');if(!host)return;
+  const p=bundle?.patient||{};
+  const rows=[
+    ['Nombre completo',patientFullName(p,member)],
+    ['CURP',p.curp||member.curp],
+    ['Fecha de nacimiento',formatFamilyDate(p.birth||member.dob)],
+    ['Sexo',p.sex||member.sex],
+    ['Parentesco',member.relationship],
+    ['Tutor / responsable',p.guardian||p.tutor||p.parentName||state.account?.name],
+    ['Teléfono',p.phone||state.account?.phone],
+    ['Folio VAT',p.portalPatientCode],
+    ['Expediente / Núcleo',p.medicalRecordNumber||p.expediente],
+    ['Calle y número',[p.addressStreet,p.addressExt].filter(Boolean).join(' ')],
+    ['Colonia / localidad',p.addressNeighborhood],
+    ['Municipio',p.addressMunicipality],
+    ['Estado',p.addressState],
+    ['Código postal',p.addressPostalCode],
+    ['AGEB',p.ageb||p.censusAgeb],
+    ['Sector',p.sector||p.censusSector],
+    ['Manzana',p.manzana||p.blockCode],
+    ['Casa',p.casa||p.homeNumber]
+  ];
+  host.innerHTML='<div class="family-data-card"><h3>Mis datos</h3><p class="muted">Los datos vinculados provienen del expediente de Vacunas a Tiempo. No tienes que volver a capturarlos.</p><div class="family-data-grid">'+
+    rows.map(([k,v])=>'<div><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v||'No registrado')+'</strong></div>').join('')+
+    '</div></div>';
+}
+function renderFamilyCartilla(member,bundle,records){
+  const host=qs('#familyCartillaHost');if(!host)return;
+  const p={...(bundle?.patient||{}),name:(bundle?.patient?.name||member.name),birth:(bundle?.patient?.birth||member.dob),sex:(bundle?.patient?.sex||member.sex),curp:(bundle?.patient?.curp||member.curp),__portalVaccinations:portalRecords(records)};
+  if(window.VATFamilyCartillas?.render){
+    host.innerHTML=window.VATFamilyCartillas.render(p);
+  }else{
+    host.innerHTML='<div class="schedule-alert">No fue posible cargar la cartilla visual.</div>';
+  }
+}
+function renderFamilyPortal(member,bundle,records){
+  const p=bundle?.patient||{};
+  const avatar=qs('#cardMemberAvatar');if(avatar)avatar.textContent=familyAvatarFor(p,member);
+  renderFamilySummary(member,bundle,records||[]);
+  renderFamilyAppointments(bundle);
+  renderFamilyCover(member,bundle);
+  renderFamilyData(member,bundle);
+  renderFamilyCartilla(member,bundle,records||[]);
+}
+function selectFamilyTab(name){
+  qsa('[data-family-tab]').forEach(b=>b.classList.toggle('active',b.dataset.familyTab===name));
+  qsa('[data-family-panel]').forEach(p=>p.classList.toggle('active',p.dataset.familyPanel===name));
+  if(name==='cartilla')window.VATFamilyCartillas?.bindVisible?.();
+}
+qsa('[data-family-tab]').forEach(b=>b.addEventListener('click',()=>selectFamilyTab(b.dataset.familyTab)));
+
+async function addExistingMemberFromPortal(folio,token){
+  if(!backendReady||!session?.user)throw new Error('Inicia sesión para recuperar una cartilla existente');
+  const {data,error}=await sb.rpc('family_app_add_from_portal',{
+    p_folio:folio,p_token:token,p_relationship:'familiar'
+  });
+  if(error)throw error;
+  if(!data?.ok)throw new Error(data?.error||'No fue posible recuperar la cartilla');
+  await loadMembersFromSupabase();
+  currentMemberId=data.family_member_id;
+  save();
+  return data;
+}
+
 async function refreshUnifiedCard(member){
   const memberId=member.id;
   try{
-    const input=await getScheduleInput(member);
+    const [input,bundle]=await Promise.all([getScheduleInput(member),getPortalBundle(member)]);
     if(currentMemberId!==memberId)return;
     const records=unifiedRecordsFromInput(input,member);
     member.cardCache=records;
     member.cardCacheAt=new Date().toISOString();
+    member.portalBundleCache=bundle;
     save();
     renderVaccineHistory(member,records,backendReady?'Sincronizada con Vacunas a Tiempo':'Datos de este dispositivo');
+    renderFamilyPortal(member,bundle,records);
     await renderMemberSchedule(member,input);
   }catch(err){
-    console.warn('VAT cartilla unificada',err);
+    console.warn('VAT portal familiar unificado',err);
     const fallback=member.cardCache?.length?member.cardCache:(member.vaccines||[]);
+    const bundle=member.portalBundleCache||{ok:true,linked:false,patient:null,appointments:[]};
     renderVaccineHistory(member,fallback,member.cardCacheAt?'Última copia disponible':'Datos de este dispositivo');
+    renderFamilyPortal(member,bundle,fallback);
     await renderMemberSchedule(member).catch(()=>{});
   }
 }
@@ -222,7 +384,10 @@ function renderCard(){
   qs('#cardMemberName').textContent=m.name;
   const bits=[];if(m.dob)bits.push(years(m.dob)+' años');if(m.curp)bits.push(m.curp);
   qs('#cardMemberMeta').textContent=bits.join(' · ');
-  renderVaccineHistory(m,m.cardCache?.length?m.cardCache:(m.vaccines||[]),m.cardCacheAt?'Última copia disponible':'Datos de este dispositivo');
+  const cached=m.cardCache?.length?m.cardCache:(m.vaccines||[]);
+  renderVaccineHistory(m,cached,m.cardCacheAt?'Última copia disponible':'Datos de este dispositivo');
+  renderFamilyPortal(m,m.portalBundleCache||{ok:true,linked:false,patient:null,appointments:[]},cached);
+  selectFamilyTab('summary');
   refreshUnifiedCard(m);
 }
 
@@ -577,16 +742,24 @@ qs('#btnMockLink').onclick=async()=>{
   const token=qs('#linkToken').value.trim();
   if(!folio || !token){toast('Necesito folio y código de acceso');return}
   const m=state.members.find(x=>x.id===currentMemberId);
-  if(!m){toast('Primero selecciona al integrante');show('home');return}
   try{
     if(backendReady){
-      await linkCurrentMemberReal(folio,token);
-      show('card');toast('Cartilla vinculada con Vacunas a Tiempo');
+      if(m){
+        await linkCurrentMemberReal(folio,token);
+        await loadMembersFromSupabase();
+        currentMemberId=m.id;
+        show('card');toast('Cartilla conectada con Vacunas a Tiempo');
+      }else{
+        const added=await addExistingMemberFromPortal(folio,token);
+        show('card');
+        toast(added.existing?'Esta cartilla ya estaba en tu familia':'Cartilla recuperada con todos sus registros');
+      }
     }else{
+      if(!m){toast('Necesitas conexión a internet para recuperar una cartilla existente');return}
       m.link={status:'pendiente_conexion',folio,tokenHint:token.slice(-4),capturedAt:new Date().toISOString()};
       save();show('card');toast('Vínculo guardado localmente');
     }
-  }catch(err){toast(err.message||'No fue posible vincular')}
+  }catch(err){toast(err.message||'No fue posible conectar la cartilla')}
 };
 
 
