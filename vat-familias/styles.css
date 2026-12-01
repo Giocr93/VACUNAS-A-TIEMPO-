@@ -458,3 +458,11 @@ body{background:#f5fbfe}
   @page{margin:8mm}
   .native-cover-toolbar{display:none!important}
 }
+
+.member-list-photo{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border-radius:50%;
+}
