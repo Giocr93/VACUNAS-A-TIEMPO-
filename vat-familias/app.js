@@ -531,6 +531,7 @@ function renderFamilyPortal(member,bundle,records){
       '<span><b>Expediente:</b> '+escapeHtml(p.medicalRecordNumber||p.expediente||'—')+' · <b>Folio VAT:</b> '+escapeHtml(p.portalPatientCode||'—')+'</span>';
   }
   const linkBtn=qs('#btnLinkMember');if(linkBtn)linkBtn.classList.toggle('hidden',linked);
+  renderIntakeAction(member,linked);
   const linkedBadge=qs('#cardLinkedState');
   if(linkedBadge){linkedBadge.textContent=linked?'Cartilla conectada':'Sin conectar';linkedBadge.classList.toggle('connected',linked)}
   renderFamilySummary(member,bundle,records||[]);
@@ -1960,4 +1961,36 @@ async function saveEngineReminder(member,item,button){
     button.disabled=true;
     toast('Recordatorio guardado localmente; se sincronizará al volver internet');
   }
+}
+
+/* Voluntary intake: no polling, no roster downloads. */
+let intakeUnitsCache=null, intakeUnitsAt=0;
+function renderIntakeAction(member,linked){
+  const host=qs('#familyIntakeHost');if(!host)return;
+  host.replaceChildren();host.hidden=linked;if(linked)return;
+  const b=document.createElement('button');b.type='button';b.className='secondary full';b.textContent='Solicitar alta en mi centro de salud';host.append(b);
+  b.onclick=async()=>{
+    if(!backendReady||!session?.user||!navigator.onLine||member.syncStatus!=='synced'){toast('Conéctate a internet y sincroniza la cartilla primero');return}
+    b.disabled=true;
+    try{
+      const rpc=async(name,args)=>{const {data,error}=await sb.rpc(name,args);if(error)throw error;return data};
+      const status=await rpc('family_intake_my_status',{p_member:member.id});
+      if(currentMemberId!==member.id)return;
+      const labels={pendiente:'Pendiente de revisión',correccion:'Requiere corrección',rechazado:'No aprobada',aprobado:'Aprobada'};
+      const panel=document.createElement('div');panel.className='card';host.replaceChildren(panel);
+      const msg=document.createElement('p');panel.append(msg);
+      if(status.status!=='sin_solicitud'){
+        msg.textContent=(labels[status.status]||status.status)+' · '+(status.unit||'')+(status.notes?' · '+status.notes:'');
+        return;
+      }
+      msg.textContent='Es opcional. Puedes seguir usando tu cartilla sin vincularla. Al enviar, compartes los datos de este integrante con la unidad elegida para revisar su alta.';
+      if(!intakeUnitsCache||Date.now()-intakeUnitsAt>3600000){intakeUnitsCache=await rpc('family_intake_units',{});intakeUnitsAt=Date.now()}
+      if(currentMemberId!==member.id)return;
+      const select=document.createElement('select');select.setAttribute('aria-label','Centro de salud');select.append(new Option('Selecciona tu unidad',''));
+      for(const u of intakeUnitsCache||[])select.append(new Option(u.name,u.id));panel.append(select);
+      const consent=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';consent.append(cb,document.createTextNode(' Confirmo que tengo autorización para compartir estos datos.'));panel.append(consent);
+      const send=document.createElement('button');send.type='button';send.className='primary full';send.textContent='Enviar solicitud';panel.append(send);
+      send.onclick=async()=>{if(!select.value||!cb.checked){toast('Selecciona una unidad y confirma tu autorización');return}send.disabled=true;try{const result=await rpc('family_intake_submit',{p_member:member.id,p_unit:select.value});if(!result?.ok)throw new Error('No se pudo enviar');panel.replaceChildren();const p=document.createElement('p');p.textContent='Solicitud registrada. Consulta su estado desde tu cartilla.';panel.append(p);toast('Solicitud registrada')}catch(e){toast(e.message);send.disabled=false}};
+    }catch(e){toast(e.message||'Servicio de solicitudes no disponible');}finally{b.disabled=false}
+  };
 }
