@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <title>VAT · Verificación familiar</title>
+  <link rel="stylesheet" href="./family-review.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">VACUNAS A TIEMPO · PROFESIONAL</p>
+        <h1>Antecedentes familiares</h1>
+        <p class="muted">Revisa información capturada por las familias antes de considerarla verificada.</p>
+      </div>
+      <div class="top-actions">
+        <button id="btnRefresh" type="button">Actualizar</button>
+        <button id="btnLogoutProfessional" class="secondary hidden" type="button">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <section id="authError" class="card hidden">
+      <h2>Acceso profesional</h2>
+      <p>Inicia sesión con tu cuenta autorizada de Vacunas a Tiempo.</p>
+      <form id="professionalLogin" class="login-form">
+        <label>Correo
+          <input id="professionalEmail" type="email" autocomplete="username" required placeholder="correo@ejemplo.com">
+        </label>
+        <label>Contraseña
+          <input id="professionalPassword" type="password" autocomplete="current-password" required>
+        </label>
+        <button id="btnProfessionalLogin" type="submit">Iniciar sesión</button>
+      </form>
+      <p class="muted small">Solo podrán abrir la bandeja los perfiles profesionales activos autorizados por VAT.</p>
+    </section>
+
+    <section id="mainView">
+      <button id="btnOpenIntake" type="button">Solicitudes de VAT Familias</button>
+      <section id="intakeQueueHost" class="card" hidden></section>
+      <div class="filters card">
+        <button class="filter active" data-status="">Todos</button>
+        <button class="filter" data-status="capturado_familia">Nuevos</button>
+        <button class="filter" data-status="requiere_aclaracion">Aclaración</button>
+        <button class="filter" data-status="verificado">Verificados</button>
+        <button class="filter" data-status="rechazado">Rechazados</button>
+      </div>
+
+      <div class="summary">
+        <strong id="countLabel">0 registros</strong>
+        <span id="sessionLabel" class="muted"></span>
+      </div>
+
+      <div id="queue" class="queue"></div>
+
+      <div id="empty" class="card empty hidden">
+        <div class="emoji">✅</div>
+        <h2>No hay registros en esta categoría</h2>
+        <p class="muted">La bandeja se actualizará cuando una familia vinculada capture antecedentes.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="evidenceModal" class="modal hidden">
+    <button id="closeEvidence" class="modal-close" type="button">✕ Cerrar</button>
+    <img id="evidenceModalImg" alt="Foto de cartilla">
+  </div>
+  <div id="toast" class="toast"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./family-review.js"></script>
+</body>
+</html>

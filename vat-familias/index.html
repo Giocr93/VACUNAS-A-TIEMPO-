@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <title>Vacunas a Tiempo · Familias</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">💉</div>
+        <div>
+          <strong>Vacunas a Tiempo</strong>
+          <span>Familias · Tu cartilla de vacunación, siempre contigo</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="connectionBadge" class="connection-badge">En línea</span>
+        <button id="btnReset" class="ghost small hidden" type="button">Reiniciar demo</button>
+      </div>
+    </header>
+
+    <section id="viewWelcome" class="view active">
+      <div class="hero card">
+        <div class="vat-family-cover">
+          <img src="./portada-familias.svg" alt="Vacunas a Tiempo Familias">
+        </div>
+        <span class="audience-badge">Acceso para madres, padres, tutores y familiares</span>
+        <h1 class="welcome-title">Vacunas a Tiempo</h1>
+        <p class="welcome-subtitle">Familias · Tu cartilla de vacunación, siempre contigo</p>
+        <p>Consulta las cartillas de tu familia, conserva sus registros, registra vacunas recibidas y revisa próximas vacunas.</p>
+        <div class="notice">
+          <strong>Importante:</strong> los registros capturados por la familia se muestran como
+          <span class="status family">Capturado por la familia</span> hasta que personal de salud los verifique.
+        </div>
+        <div class="stack">
+          <button id="btnStart" class="primary" type="button">Crear mi cuenta familiar</button>
+          <button id="btnLogin" class="secondary" type="button">Ya tengo cuenta · Iniciar sesión</button>
+          <button id="btnForgotPasswordWelcome" class="password-recovery-link" type="button">🔑 Recuperar contraseña</button>
+          <button id="btnLinkExisting" class="ghost" type="button">Vincular una cartilla existente con QR</button>
+        </div>
+        <p class="muted small-text">No necesitas QR para crear una cuenta familiar ni para iniciar sesión.</p>
+        <button id="btnDiagnostics" class="ghost full" type="button">🧪 Comprobar este dispositivo</button>
+        <div class="professional-entry">
+          <span>¿Eres personal de salud?</span>
+          <a href="https://vacunasatiempo.netlify.app/" rel="noopener">Entrar a Vacunas a Tiempo Profesional →</a>
+          <small>El acceso profesional requiere una cuenta autorizada.</small>
+        </div>
+      </div>
+    </section>
+
+    <section id="viewAccount" class="view">
+      <div class="card">
+        <button class="back" data-back="welcome" type="button">← Regresar</button>
+        <h2>Crear cuenta familiar</h2>
+        <p class="muted">Esta cuenta es exclusiva para madres, padres o tutores. Tus cartillas se sincronizan con VAT Familias y, cuando corresponde, con Vacunas a Tiempo.</p>
+        <form id="accountForm" class="form-grid">
+          <label>Nombre del padre, madre o tutor
+            <input id="accountName" required autocomplete="name" placeholder="Ej. Mariana Rosario">
+          </label>
+          <label>Teléfono
+            <input id="accountPhone" inputmode="tel" autocomplete="tel" placeholder="10 dígitos">
+          </label>
+          <label>Nombre de tu familia <span class="optional">(opcional)</span>
+            <input id="accountFamilyName" autocomplete="organization" placeholder="Ej. Risco, Cartas Aguilar">
+          </label>
+          <p class="muted small-text">Lo usaremos para saludarte, por ejemplo: “Hola, familia Risco 👋”.</p>
+          <label>Correo
+            <input id="accountEmail" type="email" autocomplete="email" placeholder="correo@ejemplo.com" required>
+          </label>
+          <label>Contraseña
+            <input id="accountPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Mínimo 6 caracteres" required>
+          </label>
+          <label class="check">
+            <input id="accountConsent" type="checkbox" required>
+            <span>Acepto el tratamiento de los datos de vacunación del menor/dependiente bajo mi cuidado y confirmo que soy su madre, padre o tutor autorizado.</span>
+          </label>
+          <button id="btnPrivacyFromAccount" class="ghost full" type="button">Leer aviso de privacidad y consentimiento</button>
+          <p class="muted small-text">VAT Familias no sustituye la valoración del personal de salud. Los antecedentes capturados por la familia requieren verificación cuando corresponda.</p>
+          <button class="primary full" type="submit">Crear cuenta</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="viewLogin" class="view">
+      <div class="card">
+        <button class="back" data-back="welcome" type="button">← Regresar</button>
+        <h2>Iniciar sesión</h2>
+        <p class="muted">Entra con la cuenta familiar que ya creaste. No necesitas tener QR ni estar registrado previamente en Vacunas a Tiempo Profesional.</p>
+        <form id="loginForm" class="form-grid">
+          <label>Correo
+            <input id="loginEmail" type="email" autocomplete="username" placeholder="correo@ejemplo.com" required>
+          </label>
+          <label>Contraseña
+            <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
+          </label>
+          <button id="btnForgotPassword" class="password-recovery-link" type="button">🔑 ¿Olvidaste tu contraseña?</button>
+          <button class="primary full" type="submit">Entrar a mi cuenta</button>
+        </form>
+        <div class="notice">
+          <strong>¿No tienes cuenta?</strong> Regresa y elige “Crear mi cuenta familiar”.
+        </div>
+      </div>
+    </section>
+
+
+    <section id="viewRecovery" class="view">
+      <div class="card">
+        <button class="back" data-back="login" type="button">← Iniciar sesión</button>
+        <p class="eyebrow">RECUPERAR ACCESO</p>
+        <h2>Recuperar contraseña</h2>
+        <p class="muted">Escribe el correo con el que creaste tu cuenta familiar. Te enviaremos un enlace para crear una contraseña nueva.</p>
+        <form id="recoveryForm" class="form-grid">
+          <label>Correo
+            <input id="recoveryEmail" type="email" autocomplete="email" placeholder="correo@ejemplo.com" required>
+          </label>
+          <button id="btnSendRecovery" class="primary full" type="submit">Enviar enlace de recuperación</button>
+        </form>
+        <div id="recoverySent" class="notice hidden">
+          <strong>Correo enviado.</strong> Revisa tu bandeja de entrada y también Spam/Correo no deseado. El enlace de recuperación te devolverá a VAT Familias.
+        </div>
+      </div>
+    </section>
+
+    <section id="viewResetPassword" class="view">
+      <div class="card">
+        <p class="eyebrow">NUEVA CONTRASEÑA</p>
+        <h2>Crea una contraseña nueva</h2>
+        <p class="muted">Este enlace de recuperación es temporal. Escribe dos veces la nueva contraseña para confirmar.</p>
+        <form id="resetPasswordForm" class="form-grid">
+          <label>Nueva contraseña
+            <input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo 8 caracteres" required>
+          </label>
+          <label>Confirmar contraseña
+            <input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Repite la contraseña" required>
+          </label>
+          <button id="btnUpdatePassword" class="primary full" type="submit">Guardar nueva contraseña</button>
+        </form>
+        <div class="notice">
+          Si este enlace ya venció, vuelve a “¿Olvidaste tu contraseña?” y solicita uno nuevo.
+        </div>
+      </div>
+    </section>
+
+    <section id="viewHome" class="view">
+      <div id="authState" class="notice hidden"></div>
+      <div class="home-head">
+        <div>
+          <p class="eyebrow">MI FAMILIA</p>
+          <h1 id="helloTitle">Hola, familia 👋</h1>
+          <p class="muted">Selecciona una cartilla o agrega un integrante.</p>
+        </div>
+        <div class="stack-inline">
+          <button id="btnAddMemberTop" class="primary compact" type="button">+ Agregar familiar</button>
+          <button id="btnLogout" class="ghost compact" type="button">Cerrar sesión</button>
+        </div>
+      </div>
+
+      <div id="membersList" class="members-grid"></div>
+
+      <div id="emptyMembers" class="card empty">
+        <div class="hero-icon">👨‍👩‍👧‍👦</div>
+        <h3>Agrega tu primera cartilla</h3>
+        <p>Elige la opción que te resulte más fácil.</p>
+        <div class="empty-choice-grid">
+          <button id="btnLinkEmpty" class="primary" type="button"><strong>📷 Ya tiene cartilla en Vacunas a Tiempo</strong><small>Escanea el QR o usa el folio y recuperaremos sus datos y vacunas.</small></button>
+          <button id="btnAddMemberEmpty" class="secondary" type="button"><strong>➕ Es un familiar nuevo</strong><small>Solo te pediremos los datos indispensables.</small></button>
+        </div>
+      </div>
+
+      <div class="card info-card">
+        <h3>¿Ya existe en Vacunas a Tiempo?</h3>
+        <p>Puedes vincular una cartilla profesional usando su QR o folio sin duplicar al paciente.</p>
+        <button id="btnLinkFromHome" class="secondary" type="button">Vincular con QR / folio</button>
+      </div>
+    </section>
+
+    <section id="viewMember" class="view">
+      <div class="card">
+        <button class="back" data-back="home" type="button">← Mi familia</button>
+        <h2>Agregar un familiar nuevo</h2>
+        <form id="memberForm" class="form-grid">
+          <label>Nombre completo
+            <input id="memberName" required placeholder="Nombre y apellidos">
+          </label>
+          <div class="two-col">
+            <label>Fecha de nacimiento
+              <input id="memberDob" type="date" required>
+            </label>
+            <label>Sexo
+              <select id="memberSex">
+                <option value="">Seleccionar</option>
+                <option value="F">Femenino</option>
+                <option value="M">Masculino</option>
+                <option value="X">Otro / no especificado</option>
+              </select>
+            </label>
+          </div>
+          <label>CURP <span class="optional">(opcional, puedes agregarla después)</span>
+            <input id="memberCurp" maxlength="18" autocapitalize="characters" placeholder="CURP">
+          </label>
+          <label>Parentesco
+            <select id="memberRelationship">
+              <option value="hijo">Hijo/a</option>
+              <option value="nieto">Nieto/a</option>
+              <option value="yo">Yo mismo/a</option>
+              <option value="pareja">Pareja</option>
+              <option value="padre_madre">Padre / madre</option>
+              <option value="dependiente">Dependiente</option>
+              <option value="otro">Otro familiar</option>
+            </select>
+          </label>
+          <button class="primary full" type="submit">Guardar cartilla</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="viewCard" class="view">
+      <div class="card family-portal-card">
+        <button class="back" data-back="home" type="button">← Mi familia</button>
+        <div class="card-head">
+          <div>
+            <p class="eyebrow">VACUNAS A TIEMPO · FAMILIAS</p>
+            <h2 id="cardMemberName"></h2>
+            <div id="cardLinkedState" class="family-link-state">Sin conectar</div>
+            <p id="cardMemberMeta" class="muted family-patient-meta"></p>
+          </div>
+          <div id="cardMemberAvatar" class="avatar">🧒</div>
+        </div>
+
+        <div class="quick-actions">
+          <button id="btnAddVaccine" class="primary" type="button">+ Registrar vacuna</button>
+          <button id="btnLinkMember" class="secondary" type="button">Conectar con su cartilla del centro de salud</button>
+          <button id="btnReminders" class="secondary" type="button">🔔 Recordatorios</button>
+        </div>
+
+        <div id="familyIntakeHost"></div>
+        <nav class="family-tabs" aria-label="Secciones de la cartilla">
+          <button type="button" class="active" data-family-tab="summary">Resumen</button>
+          <button type="button" data-family-tab="cartilla">Cartilla</button>
+          <button type="button" data-family-tab="appointments">Citas</button>
+          <button type="button" data-family-tab="history">Historial</button>
+          <button type="button" data-family-tab="cover">Carátula</button>
+          <button type="button" data-family-tab="data">Mis datos</button>
+        </nav>
+
+        <section class="family-tab-panel active" data-family-panel="summary">
+          <section id="schedulePanel" class="schedule-panel">
+            <div class="schedule-loading">Calculando próximas vacunas…</div>
+          </section>
+          <div id="familySummaryCards" class="family-summary-cards"></div>
+        </section>
+
+        <section class="family-tab-panel" data-family-panel="cartilla">
+          <div class="section-title">
+            <div>
+              <p class="eyebrow">CARTILLA NACIONAL DE SALUD</p>
+              <h3>Cartilla por etapa de vida</h3>
+            </div>
+            <span id="cardSyncState" class="muted small-text"></span>
+          </div>
+          <div id="familyCartillaHost" class="family-cartilla-host">
+            <div class="schedule-loading">Cargando cartilla…</div>
+          </div>
+        </section>
+
+        <section class="family-tab-panel" data-family-panel="appointments">
+          <div class="section-title"><div><p class="eyebrow">CITAS</p><h3>Próximas citas</h3></div></div>
+          <div id="familyAppointments" class="family-list"></div>
+        </section>
+
+        <section class="family-tab-panel" data-family-panel="history">
+          <div class="legend">
+            <span class="status family">Familia</span>
+            <span class="status pending">Pendiente</span>
+            <span class="status verified">Verificada</span>
+            <span class="status professional">Unidad de salud</span>
+          </div>
+          <div class="section-title"><div><p class="eyebrow">HISTORIAL</p><h3>Vacunas registradas</h3></div></div>
+          <div id="vaccineList" class="vaccine-list"></div>
+          <div id="emptyVaccines" class="empty-inline"><p>No hay vacunas capturadas todavía.</p></div>
+        </section>
+
+        <section class="family-tab-panel" data-family-panel="cover">
+          <div id="familyCoverHost"></div>
+        </section>
+
+        <section class="family-tab-panel" data-family-panel="data">
+          <div id="familyDataHost"></div>
+        </section>
+      </div>
+    </section>
+
+    <section id="viewCaptureMode" class="view">
+      <div class="card">
+        <button class="back" data-back="card" type="button">← Cartilla</button>
+        <h2>¿Cómo quieres registrar la vacuna?</h2>
+        <p class="muted">Puedes cambiar de modo cuando quieras.</p>
+        <div class="stack">
+          <button id="btnAssistedMode" class="primary" type="button">✨ Captura asistida <span style="display:block;font-size:12px;font-weight:400;margin-top:3px">Recomendada · paso a paso</span></button>
+          <button id="btnQuickMode" class="secondary" type="button">⚡ Captura rápida <span style="display:block;font-size:12px;font-weight:400;margin-top:3px">Para usuarios con más experiencia</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="viewAssisted" class="view">
+      <div class="card">
+        <button class="back" data-back="captureMode" type="button">← Cambiar modo</button>
+
+        <div class="wizard-head">
+          <div>
+            <p class="eyebrow">CAPTURA ASISTIDA</p>
+            <h2 id="wizardTitle">Vamos paso a paso</h2>
+          </div>
+          <span id="wizardProgress" class="wizard-progress">1 de 6</span>
+        </div>
+
+        <div id="wizardStep1" class="wizard-step active">
+          <h3>¿Tienes la cartilla a la mano?</h3>
+          <p class="muted">No pasa nada si no la tienes. Puedes registrar lo que recuerdes.</p>
+          <div class="choice-grid">
+            <button class="choice-btn" data-cartilla="si" type="button">
+              <span class="choice-icon">📘</span>
+              <strong>Sí, tengo la cartilla</strong>
+              <small>Usaré lo que aparece escrito</small>
+            </button>
+            <button class="choice-btn" data-cartilla="no" type="button">
+              <span class="choice-icon">🧠</span>
+              <strong>No la tengo</strong>
+              <small>Registrar lo que recuerdo</small>
+            </button>
+          </div>
+        </div>
+
+        <div id="wizardStep2" class="wizard-step">
+          <h3>¿Qué vacuna quieres registrar?</h3>
+          <p class="muted">Elige la que aparece en la cartilla. Si no estás seguro, toca “No sé”.</p>
+          <div id="wizardVaccineChoices" class="choice-list">
+            <button type="button" data-vaccine="BCG">BCG</button>
+            <button type="button" data-vaccine="Hepatitis B">Hepatitis B</button>
+            <button type="button" data-vaccine="Hexavalente">Hexavalente</button>
+            <button type="button" data-vaccine="Rotavirus">Rotavirus</button>
+            <button type="button" data-vaccine="Neumococo">Neumococo</button>
+            <button type="button" data-vaccine="SRP">SRP</button>
+            <button type="button" data-vaccine="Influenza">Influenza</button>
+            <button type="button" data-vaccine="COVID-19">COVID-19</button>
+            <button type="button" data-vaccine="VPH">VPH</button>
+            <button type="button" data-vaccine="Hepatitis A">Hepatitis A</button>
+            <button type="button" data-vaccine="Varicela">Varicela</button>
+            <button type="button" data-vaccine="Meningococo">Meningococo</button>
+            <button type="button" data-vaccine="TD / Td">TD / Td</button>
+            <button type="button" data-vaccine="TDPA / Tdap">TDPA / Tdap</button>
+            <button type="button" data-vaccine="No sé">No sé / No estoy seguro</button>
+          </div>
+        </div>
+
+        <div id="wizardStep3" class="wizard-step">
+          <h3>¿Qué fecha tiene?</h3>
+          <p class="muted">Busca la fecha escrita junto a la vacuna.</p>
+          <label class="wizard-field">Fecha de aplicación
+            <input id="assistDate" type="date">
+          </label>
+          <button id="assistDateUnknown" class="secondary full" type="button">No sé la fecha exacta</button>
+          <button id="assistDateNext" class="primary full" type="button">Continuar</button>
+        </div>
+
+        <div id="wizardStep4" class="wizard-step">
+          <h3>¿Dice qué dosis fue?</h3>
+          <p class="muted">Puedes elegir una opción o indicar que no aparece.</p>
+          <div class="choice-list">
+            <button type="button" data-dose="1ª dosis">1ª dosis</button>
+            <button type="button" data-dose="2ª dosis">2ª dosis</button>
+            <button type="button" data-dose="3ª dosis">3ª dosis</button>
+            <button type="button" data-dose="Refuerzo">Refuerzo</button>
+            <button type="button" data-dose="Dosis única">Dosis única</button>
+            <button type="button" data-dose="">No sé / No aparece</button>
+          </div>
+        </div>
+
+        <div id="wizardStep5" class="wizard-step">
+          <h3>¿Ves un número de lote?</h3>
+          <p class="muted">Suele estar junto a la fecha o vacuna. Si no aparece, puedes continuar.</p>
+          <label class="wizard-field">Lote
+            <input id="assistLot" placeholder="Ej. AB1234">
+          </label>
+          <button id="assistNoLot" class="secondary full" type="button">No aparece / No sé</button>
+          <button id="assistLotNext" class="primary full" type="button">Continuar</button>
+        </div>
+
+        <div id="wizardStep6" class="wizard-step">
+          <h3>Revisa antes de guardar</h3>
+          <div id="assistSummary" class="summary-card"></div>
+          <div class="evidence-picker">
+            <strong>¿Quieres agregar una foto de la cartilla?</strong>
+            <p class="muted">Es opcional, pero puede facilitar la verificación.</p>
+            <label class="photo-button" for="assistEvidence">📷 Tomar foto / Elegir foto</label>
+            <input id="assistEvidence" class="file-hidden" type="file" accept="image/*" capture="environment">
+            <img id="assistEvidencePreview" class="evidence-preview hidden" alt="Vista previa de la cartilla">
+          </div>
+          <div class="stack">
+            <button id="assistSave" class="primary" type="button">Sí, guardar</button>
+            <button id="assistEdit" class="secondary" type="button">Corregir</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="viewVaccine" class="view">
+      <div class="card">
+        <button class="back" data-back="card" type="button">← Cartilla</button>
+        <h2>Registrar antecedente de vacuna</h2>
+        <div class="notice">
+          Este registro quedará marcado como <span class="status family">Capturado por la familia</span>.
+        </div>
+        <form id="vaccineForm" class="form-grid">
+          <label>Vacuna
+            <select id="vaccineName" required>
+              <option value="">Seleccionar vacuna</option>
+              <option>BCG</option>
+              <option>Hepatitis B</option>
+              <option>Hexavalente</option>
+              <option>Rotavirus</option>
+              <option>Neumococo</option>
+              <option>SRP</option>
+              <option>Influenza</option>
+              <option>COVID-19</option>
+              <option>VPH</option>
+              <option>Hepatitis A</option>
+              <option>Varicela</option>
+              <option>Meningococo</option>
+              <option>TD / Td</option>
+              <option>TDPA / Tdap</option>
+              <option>Otra</option>
+            </select>
+          </label>
+          <div class="two-col">
+            <label>Dosis
+              <input id="vaccineDose" placeholder="Ej. 1ª, refuerzo">
+            </label>
+            <label>Fecha de aplicación
+              <input id="vaccineDate" type="date" required>
+            </label>
+          </div>
+          <label>Lote <span class="optional">(opcional)</span>
+            <input id="vaccineLot" placeholder="Si aparece en la cartilla">
+          </label>
+          <label>Institución / lugar <span class="optional">(opcional)</span>
+            <input id="vaccineInstitution" placeholder="Ej. Centro de Salud">
+          </label>
+          <label>Notas <span class="optional">(opcional)</span>
+            <textarea id="vaccineNotes" rows="3" placeholder="Observaciones"></textarea>
+          </label>
+          <div class="evidence-picker">
+            <strong>Foto de la cartilla <span class="optional">(opcional)</span></strong>
+            <p class="muted">Ayuda al personal de salud a revisar este antecedente.</p>
+            <label class="photo-button" for="quickEvidence">📷 Tomar foto / Elegir foto</label>
+            <input id="quickEvidence" class="file-hidden" type="file" accept="image/*" capture="environment">
+            <img id="quickEvidencePreview" class="evidence-preview hidden" alt="Vista previa de la cartilla">
+          </div>
+          <button class="primary full" type="submit">Guardar antecedente</button>
+        </form>
+      </div>
+    </section>
+
+
+    <section id="viewReminders" class="view">
+      <div class="card">
+        <button class="back" data-back="card" type="button">← Cartilla</button>
+        <p class="eyebrow">RECORDATORIOS</p>
+        <h2>Recordatorios de <span id="reminderMemberName"></span></h2>
+        <p class="muted">Aquí puedes consultar, desactivar o eliminar los recordatorios guardados para esta cartilla.</p>
+        <div id="remindersList" class="reminders-list"></div>
+        <div id="emptyReminders" class="empty-inline hidden">
+          <p>No hay recordatorios guardados para esta cartilla.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="viewPrivacy" class="view">
+      <div class="card">
+        <button class="back" data-back="account" type="button">← Regresar</button>
+        <p class="eyebrow">PRIVACIDAD Y CONSENTIMIENTO</p>
+        <h2>Aviso breve de VAT Familias</h2>
+        <div class="privacy-copy">
+          <p>VAT Familias permite a madres, padres y tutores organizar antecedentes de vacunación y, cuando exista autorización y vinculación, consultar información relacionada con Vacunas a Tiempo.</p>
+          <p><strong>Datos tratados:</strong> datos de identificación del tutor y del menor/dependiente, datos de contacto, antecedentes de vacunación, fotografías de cartillas y, solo si la familia lo decide, fotografía opcional del paciente para su carátula digital.</p>
+          <p><strong>Finalidad:</strong> organizar la cartilla, facilitar la verificación por personal autorizado y orientar sobre próximas vacunas con el motor clínico de Vacunas a Tiempo.</p>
+          <p><strong>Importante:</strong> los registros familiares no sustituyen una valoración clínica y pueden requerir verificación por personal de salud. La app no debe usarse para emergencias.</p>
+          <p><strong>Acceso:</strong> la información familiar está protegida por cuenta y permisos. El personal profesional solo accede a antecedentes vinculados y autorizados según su unidad/rol.</p>
+          <p><strong>Menores:</strong> quien crea la cuenta declara ser madre, padre, tutor o persona autorizada para administrar estos datos.</p>
+          <p><strong>Versión del aviso:</strong> beta-2026-11.</p>
+        </div>
+        <button id="btnPrivacyAcceptReturn" class="primary full" type="button">Entendido · regresar al registro</button>
+      </div>
+    </section>
+
+    <section id="viewDiagnostics" class="view">
+      <div class="card">
+        <button class="back" data-back="welcome" type="button">← Regresar</button>
+        <p class="eyebrow">PRUEBA DEL DISPOSITIVO</p>
+        <h2>Diagnóstico Beta</h2>
+        <p class="muted">Comprueba si este teléfono o computadora puede usar las funciones principales de VAT Familias.</p>
+        <div id="diagnosticsList" class="diagnostics-list"></div>
+        <button id="btnRunDiagnostics" class="primary full" type="button">Ejecutar diagnóstico</button>
+        <button id="btnTestCamera" class="secondary full" type="button">Probar permiso de cámara</button>
+        <video id="diagnosticVideo" class="diagnostic-video hidden" playsinline muted></video>
+      </div>
+    </section>
+
+    <section id="viewLink" class="view">
+      <div class="card">
+        <button class="back" data-back="home" type="button">← Regresar</button>
+        <h2>Vincular con Vacunas a Tiempo</h2>
+        <p class="muted">Usa el QR, el folio VAT, la CURP o el teléfono registrado junto con el código familiar. Recuperaremos el expediente existente sin crear otro paciente.</p>
+
+        <div class="notice">
+          <strong>Opción más fácil:</strong> escanea el QR con la cámara. Si tu navegador no lo permite, puedes pegar el contenido o capturar folio y código manualmente.
+        </div>
+
+        <button id="btnScanQr" class="primary full" type="button">📷 Escanear QR con cámara</button>
+        <div id="qrScanner" class="qr-scanner hidden">
+          <video id="qrVideo" playsinline muted></video>
+          <div class="qr-guide" aria-hidden="true"></div>
+          <p id="qrScanStatus" class="muted">Apunta la cámara al código QR.</p>
+          <button id="btnStopQr" class="ghost full" type="button">Cancelar escaneo</button>
+        </div>
+
+        <div class="divider"><span>o pega el contenido del QR</span></div>
+
+        <label>QR / enlace
+          <textarea id="linkQrText" rows="3" placeholder="Pega aquí el enlace o contenido del QR"></textarea>
+        </label>
+        <button id="btnParseQr" class="secondary full" type="button">Usar datos del QR</button>
+
+        <div class="divider"><span>o captura manualmente</span></div>
+
+        <div class="form-grid">
+          <label>Folio, CURP o teléfono
+            <input id="linkFolio" placeholder="Folio VAT, CURP o teléfono de 10 dígitos">
+          </label>
+          <label>Código familiar
+            <input id="linkToken" placeholder="Código familiar o código del QR">
+          </label>
+        </div>
+
+        <div id="linkPreview" class="summary-card hidden"></div>
+
+        <button id="btnMockLink" class="primary full" type="button">Vincular esta cartilla</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./vendor/jsQR.js"></script>
+  <script src="./vendor/qr-local.js"></script>
+  <script src="./vat-clinical-engine.js"></script>
+  <script src="./cartillas.js"></script>
+  <script src="./portal-cover.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
