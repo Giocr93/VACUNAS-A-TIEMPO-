@@ -270,16 +270,31 @@ for js in OUT.rglob('*.js'):
 if remaining:
     raise SystemExit('Persistió allRemote en: '+', '.join(remaining))
 
+# Altas familiares: conservar recursos de producción y agregar solo el módulo.
+family_module=OUT/'js/modules/module-106-family-registration.js'
+family_module.parent.mkdir(parents=True,exist_ok=True)
+family_module.write_text("(function(){'use strict';\nconst ID='vatFamilyIntakePanel';\nfunction user(){return window.VATIdentity?.current?.()||window.VAT_ACTIVE_USER||window.getCurrentUser?.()||null;}\nfunction allowed(){return String(user()?.role||'').toLowerCase()==='administrador';}\nfunction el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}\nfunction button(text,fn){const b=el('button',text);b.type='button';b.className='btn secondary';b.onclick=fn;return b;}\nfunction install(){const anchor=document.getElementById('pList');let panel=document.getElementById(ID);if(!anchor||!allowed()){panel?.remove();return;}if(panel)return;\n panel=el('section');panel.id=ID;panel.className='card section';panel.append(el('h3','Altas desde VAT Familias'),el('p','Solicitudes autorizadas por la familia. No son expedientes clínicos incorporados.'));const results=el('div');panel.append(button('Consultar solicitudes',async()=>{\n results.textContent='Consultando…';try{const c=await window.VATCloud.getClient();const {data,error}=await c.rpc('vat_admin_family_registration_queue');if(error)throw error;if(!panel.isConnected||!allowed())return;results.replaceChildren();const rows=Array.isArray(data)?data:[];results.append(el('p',rows.length+' solicitudes pendientes (máximo 200 por consulta).'));for(const r of rows){const card=el('div');card.className='card section';card.append(el('strong',r.full_name),el('p','CURP: '+(r.curp||'No indicada')+' · Nacimiento: '+(r.birth_date||'No indicado')+' · Sexo: '+(r.sex||'No indicado')),el('p',r.possible_duplicate?'Posible duplicado: buscar expediente existente y vincular mediante el QR autorizado.':'Sin coincidencia exacta detectada. Revisar identidad antes de registrar.'));\n card.append(button('Buscar en el padrón',()=>{const input=document.getElementById('pSearch');if(input){input.value=r.curp||r.full_name;window.renderPatientsV133?.();input.focus();}}));\n if(!r.possible_duplicate)card.append(button('Preparar registro profesional',()=>{if(!confirm('Confirma que revisaste identidad, consentimiento y unidad operativa. Completa nombres y apellidos antes de guardar.'))return;window.vatTogglePatientRegistration?.(true);for(const [id,value] of Object.entries({pCurp:r.curp,pBirth:r.birth_date,pGuardian:r.guardian_name})){const f=document.getElementById(id);if(f)f.value=value||'';}const sx=document.getElementById('pSex');if(sx){const s=String(r.sex||'').toLowerCase();if(['f','femenino','mujer'].includes(s))sx.value='Femenino';else if(['h','m','masculino','hombre'].includes(s))sx.value='Masculino';}const name=document.getElementById('pName');if(name){name.value='';name.placeholder='Separar nombres y apellidos de: '+r.full_name;name.focus();}window.vatPatientDuplicatePreview?.();}));results.append(card);}}\n catch(e){results.textContent='No se pudieron consultar las solicitudes: '+String(e?.message||e);}}),results);anchor.parentNode.insertBefore(panel,anchor);}\nlet scheduled=false;const observe=()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;install();});};\nfunction start(){install();new MutationObserver(observe).observe(document.body,{childList:true,subtree:true});window.addEventListener('focus',observe);}\nif(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();\n})();",'utf-8')
+for page in ('index.html','Vacunas_a_Tiempo.html'):
+    target=OUT/page
+    if not target.exists():
+        if page=='index.html': raise SystemExit('Falta index.html')
+        continue
+    h=target.read_text('utf-8')
+    h=re.sub(r'<script\\b[^>]*src=["\'][^"\']*module-106-family-registration\\.js[^"\']*["\'][^>]*>\\s*</script>', '', h, flags=re.I)
+    if '</body>' not in h.lower(): raise SystemExit('Falta cierre body en '+page)
+    h=re.sub(r'</body>', '<script src="js/modules/module-106-family-registration.js?v=2.3.4.27"></script></body>', h, count=1, flags=re.I)
+    target.write_text(h,'utf-8')
+
 # Cache/version
 if sw.exists():
     t=sw.read_text('utf-8',errors='ignore')
-    t=re.sub(r"const CACHE_NAME='[^']+';","const CACHE_NAME='vat-v2.3.4.26';",t,count=1)
+    t=re.sub(r"const CACHE_NAME='[^']+';","const CACHE_NAME='vat-v2.3.4.27';",t,count=1)
     sw.write_text(t,'utf-8')
 
 vp=OUT/'version.json'
 if vp.exists():
     t=vp.read_text('utf-8',errors='ignore')
-    vp.write_text(re.sub(r'2\.3\.4\.\d+','2.3.4.26',t),'utf-8')
+    vp.write_text(re.sub(r'2\.3\.4\.\d+','2.3.4.27',t),'utf-8')
 
 print('OK recursos:',len(seen))
 PY
@@ -287,4 +302,4 @@ PY
 test -f dist/index.html
 test -f dist/js/modules/module-28-vat-v19291-family-portal.js
 
-echo "VAT v2.3.4.26 lista"
+echo "VAT v2.3.4.27 lista"
