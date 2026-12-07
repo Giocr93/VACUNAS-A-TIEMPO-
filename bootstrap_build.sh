@@ -282,7 +282,7 @@ for page in ('index.html','Vacunas_a_Tiempo.html'):
     h=target.read_text('utf-8')
     h=re.sub(r'<script\\b[^>]*src=["\'][^"\']*module-106-family-registration\\.js[^"\']*["\'][^>]*>\\s*</script>', '', h, flags=re.I)
     if '</body>' not in h.lower(): raise SystemExit('Falta cierre body en '+page)
-    h=re.sub(r'</body>', '<script src="js/modules/module-106-family-registration.js?v=2.3.4.37"></script></body>', h, count=1, flags=re.I)
+    h=re.sub(r'</body>', '<script src="js/modules/module-106-family-registration.js?v=2.3.4.38"></script></body>', h, count=1, flags=re.I)
     target.write_text(h,'utf-8')
 
 
@@ -389,16 +389,27 @@ async function vatCreateCluesUnit(c,prefix,type,policy){
     a=a.replace(needle,needle+'lookupClues:vatLookupClues,',1)
     admin.write_text(a,'utf-8')
 
+
+# Vinculación de CLUES de unidades existentes; no modifica la identidad de la unidad.
+(OUT/'vat-clues-existing.js').write_text("(function(){\n'use strict';\nconst id='vatCluesExistingAdmin';\nfunction el(t,txt){const n=document.createElement(t);if(txt!==undefined)n.textContent=txt;return n;}\nfunction button(t,fn){const b=el('button',t);b.type='button';b.className='btn secondary';b.onclick=fn;return b;}\nfunction actor(){const u=window.VATIdentity?.current?.()||window.VAT_ACTIVE_USER||window.getCurrentUser?.();return u&&String(u.role||'').toLowerCase()==='administrador'?String(u.id||u.user_id||u.uid||u.email||u.username||''):'';}\nasync function open(){\n const key=actor();if(!key)return;const d=el('dialog');d.style.cssText='width:min(92vw,620px);max-height:85vh;overflow:auto;padding:18px;border-radius:12px;';\n const title=el('h3','Asignar CLUES a una unidad existente'),status=el('p','Cargando unidades…'),select=el('select'),host=el('div');select.style.width='100%';\n const close=button('Cerrar',()=>d.close());d.append(title,status,select,host,close);document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();\n try{\n const c=await window.VATCloud.getClient();const {data,error}=await c.from('units').select('id,name,clues,unit_type,jurisdiction_id').eq('active',true).order('name');if(error)throw error;if(!d.isConnected||actor()!==key)return;\n const rows=(data||[]).filter(u=>u.unit_type!=='jurisdiccion');\n const jurisdictions=el('select');jurisdictions.style.width='100%';\n const j=await c.from('jurisdictions').select('id,name').eq('active',true).order('name');if(!d.isConnected||actor()!==key)return;\n jurisdictions.append(new Option('Todas las jurisdicciones operativas VAT',''));if(!j.error)for(const item of j.data||[])jurisdictions.append(new Option(item.name,item.id));\n const jl=el('label','Filtrar unidades registradas por jurisdicción');jl.append(jurisdictions);d.insertBefore(jl,select);\n const fill=()=>{select.replaceChildren(new Option('Selecciona unidad existente',''));for(const u of rows.filter(u=>!jurisdictions.value||u.jurisdiction_id===jurisdictions.value))select.append(new Option(u.name+(u.clues?' · '+u.clues:''),u.id));};\n jurisdictions.onchange=fill;fill();\n const picker=window.VATClues.mount(host);host.querySelector('details')?.setAttribute('open','');\n const save=button('Guardar vinculación',async()=>{\n const unit=rows.find(u=>u.id===select.value),chosen=picker.value();if(!unit||!chosen.clues){status.textContent='Selecciona una unidad existente y una CLUES oficial.';return;}\n if(actor()!==key||!d.isConnected)return;save.disabled=true;\n try{const row=await window.VATClues.lookup(chosen.clues,chosen.state);if(!row)throw Error('CLUES no disponible');if(!d.isConnected||actor()!==key)return;\n if(!confirm('¿Confirmas que '+unit.name+' corresponde a '+row.name+' ('+row.clues+')? No se cambiará la identidad de la unidad.'))return;\n const {error}=await c.rpc('vat_assign_existing_unit_clues',{p_unit_id:unit.id,p_clues:row.clues,p_metadata:row});if(error)throw error;unit.clues=row.clues;fill();select.value=unit.id;status.textContent='CLUES guardada. Se conservó la unidad original.';\n }catch(e){status.textContent=String(e.message||e);}finally{save.disabled=false;}\n });d.insertBefore(save,close);status.textContent='Selecciona la unidad registrada y busca su CLUES oficial.';\n }catch(e){status.textContent=String(e.message||e);}\n}\nfunction mount(){\n const old=document.getElementById(id);if(!actor()){old?.remove();return;}\n const name=document.getElementById('vat658NewUnitName');if(!name){old?.remove();return;}if(old?.isConnected)return;\n const b=button('Asignar CLUES a unidad existente',open);b.id=id;name.closest('.field')?.parentNode?.insertBefore(b,name.closest('.field'));\n}\nlet queued=false;function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount();});}\nfunction start(){new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});schedule();}\nif(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();\n})();",'utf-8')
+for page in ('index.html','Vacunas_a_Tiempo.html'):
+    target=OUT/page
+    if not target.exists(): continue
+    h=target.read_text('utf-8')
+    h=re.sub(r'<script[^>]*src=["\'][^"\']*vat-clues-existing\.js[^"\']*["\'][^>]*>\s*</script>', '', h, flags=re.I)
+    h=re.sub(r'</body>', '<script src="vat-clues-existing.js?v=238"></script></body>', h,count=1,flags=re.I)
+    target.write_text(h,'utf-8')
+
 # Cache/version
 if sw.exists():
     t=sw.read_text('utf-8',errors='ignore')
-    t=re.sub(r"const CACHE_NAME='[^']+';","const CACHE_NAME='vat-v2.3.4.37';",t,count=1)
+    t=re.sub(r"const CACHE_NAME='[^']+';","const CACHE_NAME='vat-v2.3.4.38';",t,count=1)
     sw.write_text(t,'utf-8')
 
 vp=OUT/'version.json'
 if vp.exists():
     t=vp.read_text('utf-8',errors='ignore')
-    vp.write_text(re.sub(r'2\.3\.4\.\d+','2.3.4.37',t),'utf-8')
+    vp.write_text(re.sub(r'2\.3\.4\.\d+','2.3.4.38',t),'utf-8')
 
 print('OK recursos:',len(seen))
 PY
@@ -406,4 +417,4 @@ PY
 test -f dist/index.html
 test -f dist/js/modules/module-28-vat-v19291-family-portal.js
 
-echo "VAT v2.3.4.37 lista"
+echo "VAT v2.3.4.38 lista"
