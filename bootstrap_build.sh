@@ -282,7 +282,7 @@ for page in ('index.html','Vacunas_a_Tiempo.html'):
     h=target.read_text('utf-8')
     h=re.sub(r'<script\\b[^>]*src=["\'][^"\']*module-106-family-registration\\.js[^"\']*["\'][^>]*>\\s*</script>', '', h, flags=re.I)
     if '</body>' not in h.lower(): raise SystemExit('Falta cierre body en '+page)
-    h=re.sub(r'</body>', '<script src="js/modules/module-106-family-registration.js?v=2.3.4.36"></script></body>', h, count=1, flags=re.I)
+    h=re.sub(r'</body>', '<script src="js/modules/module-106-family-registration.js?v=2.3.4.37"></script></body>', h, count=1, flags=re.I)
     target.write_text(h,'utf-8')
 
 
@@ -336,16 +336,69 @@ for page in ('index.html','Vacunas_a_Tiempo.html'):
     target.write_text(h,'utf-8')
 
 
+
+# Integración estricta del formulario administrativo original.
+admin=OUT/'js/modules/module-76-vat-v1931658-admin-offline-excel.js'
+if not admin.exists():
+    raise SystemExit('Falta módulo administrativo de alta de unidades')
+a=admin.read_text('utf-8')
+if 'VAT_CLUES_ADMIN_V1' not in a:
+    helper=r"""/* VAT_CLUES_ADMIN_V1 */
+function vatCluesField(prefix){
+ return '<div class="field"><label>CLUES de unidad pública</label><input id="'+prefix+'Clues" maxlength="11" autocomplete="off" placeholder="Ej. VZIMB000616"><button type="button" class="btn secondary" onclick="VATAdmin658.lookupClues(\''+prefix+'\')">Buscar CLUES</button><p id="'+prefix+'CluesStatus" role="status" class="muted"></p></div>';
+}
+async function vatLookupClues(prefix){
+ const input=document.getElementById(prefix+'Clues'),name=document.getElementById(prefix+'Name'),status=document.getElementById(prefix+'CluesStatus');
+ if(!input||!name||!status)return null;
+ const key=input.value.trim().toUpperCase();
+ input.value=key;
+ status.textContent='Consultando catálogo…';
+ try{
+  const row=await window.VATClues.lookup(key);
+  if(!input.isConnected||input.value.trim().toUpperCase()!==key)return null;
+  if(!row){status.textContent='No se encontró una unidad pública en operación con esa CLUES.';return null;}
+  name.value=row.name;
+  status.textContent=[row.institutionGroup,row.stateName,row.municipality,row.locality,row.status].filter(Boolean).join(' · ');
+  return row;
+ }catch(e){status.textContent='No se pudo consultar el catálogo: '+String(e.message||e);return null;}
+}
+async function vatCreateCluesUnit(c,prefix,type,policy){
+ const row=await vatLookupClues(prefix);
+ if(!row)throw new Error('Introduce y verifica una CLUES válida antes de crear la unidad.');
+ const result=await c.rpc('vat_create_unit_with_clues',{p_name:row.name,p_unit_type:type,p_storage_policy:policy,p_clues:row.clues,p_metadata:row});
+ return result;
+}
+"""
+    needle='async function createUnit(prefill={}){'
+    if needle not in a: raise SystemExit('No se encontró createUnit')
+    a=a.replace(needle,helper+'\n'+needle,1)
+    for prefix in ('vat658NewUnit','vat658AssignUnit'):
+        needle='<input id="'+prefix+'Name"'
+        if a.count(needle)!=1: raise SystemExit('Formulario CLUES no identificado: '+prefix)
+        start=a.index(needle)
+        end=a.index('</div>',start)+len('</div>')
+        a=a[:end]+'${vatCluesField("'+prefix+'")}'+a[end:]
+    old="c.rpc('vat_create_unit_v1658',{p_name:name,p_unit_type:type,p_storage_policy:policy})"
+    if a.count(old)!=2: raise SystemExit('No se identificaron ambas llamadas de alta')
+    a=a.replace(old,"vatCreateCluesUnit(c,'vat658NewUnit',type,policy)",1)
+    a=a.replace(old,"vatCreateCluesUnit(c,'vat658AssignUnit',type,policy)",1)
+    a=a.replace("if(!name)return alert('Escribe el nombre de la unidad.');","",1)
+    a=a.replace("if(!name)return alert('Escribe el nombre de la unidad que deseas crear.');","",1)
+    needle='window.VATAdmin658={'
+    if needle not in a: raise SystemExit('Falta API administrativa')
+    a=a.replace(needle,needle+'lookupClues:vatLookupClues,',1)
+    admin.write_text(a,'utf-8')
+
 # Cache/version
 if sw.exists():
     t=sw.read_text('utf-8',errors='ignore')
-    t=re.sub(r"const CACHE_NAME='[^']+';","const CACHE_NAME='vat-v2.3.4.36';",t,count=1)
+    t=re.sub(r"const CACHE_NAME='[^']+';","const CACHE_NAME='vat-v2.3.4.37';",t,count=1)
     sw.write_text(t,'utf-8')
 
 vp=OUT/'version.json'
 if vp.exists():
     t=vp.read_text('utf-8',errors='ignore')
-    vp.write_text(re.sub(r'2\.3\.4\.\d+','2.3.4.36',t),'utf-8')
+    vp.write_text(re.sub(r'2\.3\.4\.\d+','2.3.4.37',t),'utf-8')
 
 print('OK recursos:',len(seen))
 PY
@@ -353,4 +406,4 @@ PY
 test -f dist/index.html
 test -f dist/js/modules/module-28-vat-v19291-family-portal.js
 
-echo "VAT v2.3.4.36 lista"
+echo "VAT v2.3.4.37 lista"
