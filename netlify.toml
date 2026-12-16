@@ -1,7 +1,12 @@
+# Entorno BETA: no ejecutar el bootstrap de producción ni publicar funciones.
 [build]
-  command = "bash bootstrap_build.sh"
-  publish = "dist"
-  functions = "netlify/functions"
+  command = "mkdir -p beta-dist && cp beta/index.html beta-dist/index.html"
+  publish = "beta-dist"
+  functions = "beta-empty-functions"
 
-[build.environment]
-  NODE_VERSION = "20"
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    Cache-Control = "no-store"
