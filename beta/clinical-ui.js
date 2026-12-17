@@ -53,15 +53,24 @@ function rowUI(r){
  let w=r.querySelector(".vat-beta-bcg-weight");
  if(weightNeeded&&!w){const label=node("label","BCG · peso actual medido (gramos): mínimo 2,000 g. ");w=node("input");w.type="number";w.min="1";w.step="1";w.inputMode="numeric";w.className="vat-beta-bcg-weight";w.placeholder="Ej. 2500";w.addEventListener("input",invalidate);label.className="vat-beta-weight-label";label.style.cssText="display:block;padding:8px;background:#fff6e5;color:#503100";label.append(w);r.append(label);}
  if(w)w.closest("label").hidden=!weightNeeded;
- if(!isCurrent||!l||!api()?.vialRequired(vaccine(r),l)){box.hidden=true;return}
+ if(!isCurrent||!l||!api()?.vialRequired(vaccine(r),l)){box.hidden=true;box.dataset.sig="";return}
  box.hidden=false;const list=validVials(l,dateOf(r));const expired=(D().openVials||[]).filter(v=>str(v.inventoryId)===str(l.id)&&v.status==="open"&&vapi()?.state(v)?.needsDisposal);
  const all=(D().inventory||[]).filter(x=>eligible(x)&&api()?.family(x.vaccine)===f).flatMap(x=>validVials(x,dateOf(r)).map(v=>({x,v})));
  const old=box.querySelector("select")?.value||r.dataset.vatBetaVial||"";
- const sig=JSON.stringify([l.id,list.map(v=>[v.id,v.remaining]),expired.map(v=>v.id),all.map(x=>x.v.id),eligible(l)]);
+ const sig=JSON.stringify([p?.id,d,l.id,list.map(v=>[v.id,v.remaining,v.openedAt]),expired.map(v=>v.id),all.map(x=>x.v.id),eligible(l)]);
  if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.replaceChildren();
  const winter=window.VATWinterProducts?.product(l),info=window.VATWinterProducts?.dose(l,p,d);if(winter)box.append(node("div",info?.allowed?"Dosis calculada: "+info.label+" · descuento "+info.units+" equivalente(s) de "+winter.unitMl+" mL":info?.reason||"Verificar indicación"));
  const msg=node("div",list.length?"Frasco vigente disponible.":expired.length?"⛔ Frasco vencido por tiempo de apertura. No utilizar; verifica desecho.":"No existe frasco abierto vigente para este lote.");box.append(msg);
  if(list.length){const sel=node("select");sel.className="vat-safety-vial";sel.append(new Option("Seleccionar frasco físico",""));list.forEach(v=>sel.append(new Option((v.physicalCode||v.id)+" · "+(winter?(v.remaining*winter.unitMl).toFixed(2)+" mL restantes":v.remaining+" dosis"),v.id)));sel.value=list.length===1?str(list[0].id):old; r.dataset.vatBetaVial=sel.value;sel.onchange=()=>{r.dataset.vatBetaVial=sel.value;invalidate()};box.append(sel)}else delete r.dataset.vatBetaVial;
+ if(list.length&&l.productCode==="COVID_LP81_MODERNA"){
+  const sel=box.querySelector(".vat-safety-vial"),label=node("label"),confirm=node("input");
+  confirm.type="checkbox";confirm.className="vat-moderna-confirm";confirm.style.width="auto";
+  confirm.onchange=invalidate;
+  label.append(confirm,document.createTextNode(" Confirmo +2 a +25 °C y protección de luz solar directa desde la primera punción."));
+  box.append(label);
+  const reset=()=>{confirm.checked=false;confirm.value=sel.value;confirm.disabled=!sel.value};
+  sel.addEventListener("change",reset);reset();
+ }
  const others=all.filter(o=>str(o.x.id)!==str(l.id));if(others.length){const label=node("div","Hay frascos vigentes de este biológico en otros lotes:");box.append(label);for(const o of others){const b=node("button","Usar "+o.x.lot+" · "+(o.v.physicalCode||o.v.id));b.type="button";b.className="btn secondary";b.onclick=()=>{const s=lotSelect(r);if(![...s.options].some(x=>x.value===str(o.x.id))){alert("Este lote no está disponible para la captura. Revisa inventario.");return}s.value=str(o.x.id);r.dataset.vatBetaVial=str(o.v.id);s.dispatchEvent(new Event("change",{bubbles:true}));invalidate();box.dataset.sig="";rowUI(r);};box.append(b)}}
  if(eligible(l)&&(!info||info.allowed)){const b=node("button",list.length||others.length?"Abrir otro frasco (justificar)":"Abrir frasco");b.type="button";b.className="btn";b.style.cssText="background:#f4b400;color:#2e2100;font-weight:700;margin:5px";b.onclick=()=>{vapi()?.open(l.id);invalidate()};box.append(b)}
 }

@@ -161,6 +161,8 @@ edu.write_text(e,"utf-8")
 quick=OUT/"js/modules/module-95-vat-v2340-unified-clinical-capture.js"
 q=quick.read_text("utf-8")
 q=replace_once(q," if(history){\n   const origin=row.querySelector('.m65-origin');", """ const w=item.querySelector('.vat-beta-bcg-weight');if(w){const copy=w.cloneNode();copy.value=w.value;row.append(copy);}
+ row.querySelectorAll('.vat-moderna-confirm').forEach(el=>el.remove());
+ const storage=item.querySelector('.vat-moderna-confirm');if(storage){const copy=storage.cloneNode();copy.checked=storage.checked;copy.value=storage.value;row.append(copy);}
  const vial=item.querySelector('.vat-safety-vial');if(vial){row.querySelectorAll('.vat-safety-vial').forEach(x=>x.remove());const copy=vial.cloneNode(true);copy.value=vial.value;row.append(copy);}
  if(history){
    const origin=row.querySelector('.m65-origin');""")
@@ -220,7 +222,7 @@ st=replace_once(st,"esc(x.reason||x.action||'Sugerida para valoración hoy')","e
 st=replace_once(st,'  <div class="vat-v166-sub"><div class="vat-v166-grid">','  <div class="vat-v166-sub">${x.minimumReason?`<details class="vat-beta-minimum"><summary>Fecha mínima: ${esc(x.minimumDate||"—")}</summary><small>${esc(x.minimumReason)}</small></details>`:""}<div class="vat-v166-grid">')
 suggest.write_text(st,"utf-8")
 shutil.copyfile(Path("beta/clinical-ui.js"),OUT/"beta-clinical-ui.js")
-html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=11"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=12"></script></body>')
 from patch_winter import apply as apply_winter
 html=apply_winter(OUT,html,replace_once)
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")

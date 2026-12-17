@@ -2,8 +2,8 @@
 (function(root){
 "use strict";
 const products=Object.freeze({
- COVID_XFG_PFIZER:Object.freeze({name:"COVID-19 Comirnaty XFG (Pfizer/BioNTech)",laboratory:"Pfizer/BioNTech",hours:12,doses:6,unitMl:.3,minMonths:144,presentation:"Tapa gris oscuro · 6 dosis de 0.3 mL / 30 µg",temperature:"+2 a +30 °C"}),
- COVID_LP81_MODERNA:Object.freeze({name:"COVID-19 Spikevax LP.8.1 (Moderna)",laboratory:"Moderna",hours:24,doses:5,unitMl:.5,minMonths:6,presentation:"2.5 mL · 5 equivalentes de 0.5 mL / 50 µg",temperature:"+2 a +25 °C"})
+ COVID_XFG_PFIZER:Object.freeze({name:"COVID-19 Comirnaty XFG (Pfizer/BioNTech)",laboratory:"Pfizer/BioNTech",sessionLimited:true,hours:12,doses:6,unitMl:.3,minMonths:144,presentation:"Tapa gris oscuro · 6 dosis de 0.3 mL / 30 µg",temperature:"+2 a +30 °C"}),
+ COVID_LP81_MODERNA:Object.freeze({name:"COVID-19 Spikevax LP.8.1 (Moderna)",laboratory:"Moderna",sessionLimited:false,hours:24,doses:5,unitMl:.5,minMonths:6,presentation:"2.5 mL · 5 equivalentes de 0.5 mL / 50 µg",temperature:"+2 a +25 °C"})
 });
 const product=x=>Object.prototype.hasOwnProperty.call(products,x?.productCode)?products[x.productCode]:null;
 const covid=x=>/covid|sars.cov.2|comirnaty|spikevax/i.test(String(x?.family||"")+" "+String(x?.vaccine||""));
@@ -23,10 +23,11 @@ function dose(lot,p,on){
 }
 function end(v,lot){
  const x=product(lot);if(!x)return null;
+ if(!v.openedAt||(x.sessionLimited&&!v.sessionEndsAt))return new Date(0);
  const start=new Date(v.openedAt).getTime();if(!Number.isFinite(start))return new Date(0);
  const bounds=[start+x.hours*3600000];
  if(v.policyHours!=null&&Number(v.policyHours)>0)bounds.push(start+Number(v.policyHours)*3600000);
- for(const raw of [v.manualUseBy,v.sessionEndsAt,lot.expiry?lot.expiry+"T23:59:59":null])if(raw){const t=new Date(raw).getTime();if(!Number.isFinite(t))return new Date(0);bounds.push(t)}
+ for(const raw of [v.manualUseBy,x.sessionLimited?v.sessionEndsAt:null,lot.expiry?lot.expiry+"T23:59:59":null])if(raw){const t=new Date(raw).getTime();if(!Number.isFinite(t))return new Date(0);bounds.push(t)}
  return new Date(Math.min(...bounds));
 }
 const stockOK=(lot,n)=>Number.isFinite(n)&&n>=0&&(lot?.productCode==="COVID_LP81_MODERNA"?Number.isInteger(n*2):Number.isInteger(n));
