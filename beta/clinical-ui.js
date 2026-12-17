@@ -41,12 +41,13 @@ function rowUI(r){
 }
 function tick(){try{refreshPatient();document.querySelectorAll(".vat-v166-item,#vatV165Rows .vat-v165-row").forEach(rowUI)}catch(e){console.warn("BETA: herramientas de captura",e)}}
 document.addEventListener("change",()=>setTimeout(tick,10));document.addEventListener("DOMContentLoaded",tick);setInterval(tick,700);
-window.vatBetaWarningDialog=function(items){return new Promise(resolve=>{
- const wrap=node("div");wrap.style.cssText="position:fixed;inset:0;background:#0009;z-index:2147483100;display:grid;place-items:center;padding:16px";
- const panel=node("div");panel.style.cssText="background:white;color:#183247;border-radius:14px;padding:18px;max-width:540px;width:100%;max-height:85vh;overflow:auto";panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.append(node("h3","⚠️ Advertencias clínicas"));
- const ul=node("ul");items.forEach(x=>ul.append(node("li",x.message)));panel.append(ul,node("p","Corrige la captura o confirma que revisaste estas advertencias. Un antecedente con incidencia no equivale a una aplicación autorizada."));
+window.vatBetaWarningDialog=function(items,blocking=false){return new Promise(resolve=>{if(document.getElementById('vatBetaClinicalDialog')){resolve(false);return;}
+ const wrap=node("div");wrap.id="vatBetaClinicalDialog";wrap.style.cssText="position:fixed;inset:0;background:#0009;z-index:2147483100;display:grid;place-items:center;padding:16px";
+ const panel=node("div");panel.style.cssText="background:white;color:#183247;border-radius:14px;padding:18px;max-width:540px;width:100%;max-height:85vh;overflow:auto";panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.append(node("h3",blocking?"⛔ Aplicación bloqueada":"⚠️ Advertencias clínicas"));
+ const ul=node("ul");items.forEach(x=>ul.append(node("li",x.message)));panel.append(ul,node("p",blocking?"Corrige los datos antes de continuar. No se guardó la aplicación.":"Corrige la captura o confirma que revisaste estas advertencias. Un antecedente con incidencia no equivale a una aplicación autorizada."));
  const finish=v=>{wrap.remove();resolve(v)};
  const edit=node("button","Editar captura");edit.type="button";edit.className="btn secondary";edit.onclick=()=>{finish(false);const i=items.find(x=>x.rowIndex)?.rowIndex;if(i)window.vatV2340GoToReviewTarget?.(i);else document.getElementById("vatV165Rows")?.scrollIntoView({block:"center"});};
- const go=node("button","Confirmar advertencia");go.type="button";go.className="btn primary";go.onclick=()=>finish(true);panel.append(edit,go);wrap.append(panel);document.body.append(wrap);edit.focus();
+ const go=node("button","Confirmar advertencia");go.type="button";go.className="btn primary";go.onclick=()=>finish(true);panel.append(edit);if(!blocking)panel.append(go);wrap.append(panel);document.body.append(wrap);edit.focus();
 })};
+window.vatBetaErrorDialog=items=>window.vatBetaWarningDialog(items,true);
 })();
