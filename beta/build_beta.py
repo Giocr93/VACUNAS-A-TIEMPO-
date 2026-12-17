@@ -166,7 +166,8 @@ c=replace_once(c,"${total.total||0} personas censadas","${total.total||0} regist
 c=replace_once(c,"La población no vinculada a una vivienda todavía no forma parte de esta tabla.","La fila Sin sectorizar incluye pacientes sin vivienda vinculada; no se les asigna una AGEB ficticia.")
 cpath.write_text(c,"utf-8")
 shutil.copyfile(Path("beta/clinical-ui.js"),OUT/"beta-clinical-ui.js")
-html=replace_once(html,"</body>",'<script src="beta-clinical-ui.js?v=2"></script></body>')
+shutil.copyfile(Path("beta/clinical-timing.js"),OUT/"beta-clinical-timing.js")
+html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=1"></script><script src="beta-clinical-ui.js?v=3"></script></body>')
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
