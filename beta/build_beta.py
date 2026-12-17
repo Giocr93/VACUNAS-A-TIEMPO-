@@ -272,6 +272,14 @@ window.VATDailyAudit=dailyAudit;
 function render(key){""")
 r=replace_once(r,"document.querySelectorAll('.vat55-tabs button').forEach", """if(['1a','1b','1c','06p'].includes(key)){const audit=dailyAudit();const banner=document.createElement('div');banner.className='notice no-print';banner.textContent='Conciliación preliminar del RDA: '+audit.count+' aplicaciones actuales · '+audit.issues.length+' observaciones. '+(audit.issues.length?[...new Set(audit.issues.map(x=>x.reason))].join(' · '):'Sin omisiones detectadas por el control de cobertura. Verifica clasificación y vista previa.');el.prepend(banner);}
  document.querySelectorAll('.vat55-tabs button').forEach""")
+r=replace_once(r,"MAX={'1a':12,'1b':12,'1c':14}","MAX={'1a':10,'1b':10,'1c':12}")
+r=replace_once(r,"cols=custom||VC[group][key]||VC[group][`${V}|${D==='U'?'1':'U'}`]","cols=window.VATRDAmodel?window.VATRDAmodel.mapCenso(v,p,window.VATRDAmodel.age(p.birth,d)||{years:-1}).cols:custom||VC[group][key]")
+r=replace_once(r,"function target06(v,p,d){","function target06(v,p,d){if(window.VATRDAmodel){const a=window.VATRDAmodel.age(p.birth,d),t=a&&window.VATRDAmodel.map06(v,p,a);if(!t||!t.row||t.col==='Y')return null;return {side:t.sheet===4?'front':'back',row:t.row,col:window.VATRDAmodel.colNum(t.col)-4}}")
+r=replace_once(r,"function dailyAudit(d=dateSel()){","function dailyAudit(d=dateSel()){if(window.VATRDAmodel){const m=window.VATRDAmodel.plan(appRows(d,true),window.data?.patients||[],d);return {count:m.detail.length,issues:m.detail.flatMap(x=>x.issues.map(reason=>({id:x.id,reason})))}}")
+r=replace_once(r,"Vista fiel de las plantillas oficiales. La aplicación solo escribe sobre los espacios correspondientes.","Vista preliminar. Descarga el Excel BETA y verifica la hoja de conciliación antes de imprimir.")
+for script in ("rda-model","rda-xlsx"):
+ shutil.copyfile(Path("beta/"+script+".js"),OUT/("beta-"+script+".js"))
+ html=replace_once(html,"</body>",'<script src="beta-'+script+'.js?v=1"></script></body>')
 report.write_text(r,"utf-8")
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
