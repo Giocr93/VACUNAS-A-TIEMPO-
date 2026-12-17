@@ -22,14 +22,6 @@ function refreshPatient(){
  const holder=document.createElement("div");holder.innerHTML=window.vatV170PatientStrip(p);
  el=holder.firstElementChild;if(!el)return;
  el.id="vatBetaPatientFloat";el.dataset.patientSignature=signature;
- const grid=el.querySelector(".vat-v170-clinical-grid");
- if(grid){
-  const more=node("details");more.className="vat-beta-patient-more";more.append(node("summary","Más datos del paciente"));
-  const detail=node("div");detail.className="vat-beta-patient-more-grid";
-  [...grid.children].filter(x=>!x.matches(".name,.dob,.age")&&!/^\s*Sexo:/i.test(x.textContent)).forEach(x=>detail.append(x));
-  const source=el.querySelector(".vat-v170-source");if(source)detail.append(source);
-  more.append(detail);el.append(more);
- }
  view.prepend(el);
 }
 function compactCapture(){
@@ -49,13 +41,7 @@ function compactCapture(){
 }
 function updateFold(item,btn){const folded=item.classList.contains("vat-beta-folded"),label=folded?"Editar detalles":"Plegar detalles";if(btn.textContent!==label)btn.textContent=label;btn.setAttribute("aria-expanded",String(!folded))}
 const style=node("style");style.textContent=`
-#vatBetaPatientFloat{position:sticky!important;top:28px!important;z-index:80;margin:0 0 10px!important;padding:10px 12px!important;max-width:100%;box-sizing:border-box}
-#vatBetaPatientFloat .vat-v170-clinical-grid{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:4px 12px!important;align-items:start}
-#vatBetaPatientFloat .name{grid-column:1/-1!important;font-size:1.04rem!important;line-height:1.3;overflow-wrap:anywhere}
-#vatBetaPatientFloat .dob{grid-column:auto!important;font-size:.88rem!important}
-#vatBetaPatientFloat .age{font-size:.94rem!important}
-#vatBetaPatientFloat .vat-beta-patient-more{font-size:.82rem;margin-top:5px}
-#vatBetaPatientFloat .vat-beta-patient-more-grid{display:grid;gap:4px;overflow-wrap:anywhere;margin-top:6px}
+#vatBetaPatientFloat{position:sticky!important;top:28px!important;z-index:80}
 .vat-beta-capture-view .vat-v170-patient-summary{display:none!important}
 .vat-beta-capture-view .vat-v166-title{flex-wrap:wrap;align-items:center;gap:6px}
 .vat-beta-capture-view .vat-v166-title label{flex:1 1 180px;min-width:0}
@@ -78,7 +64,6 @@ const style=node("style");style.textContent=`
  .vat-beta-capture-view .vat-beta-vial-tools select{max-width:100%;min-width:0}
  .vat-beta-capture-view .vat-v166-actions{position:relative!important;top:auto!important}
 }
-@media(max-width:360px){#vatBetaPatientFloat .vat-v170-clinical-grid{grid-template-columns:minmax(0,1fr)!important}}
 `;document.head.append(style);
 const reviewTarget=window.vatV2340GoToReviewTarget;
 if(typeof reviewTarget==="function")window.vatV2340GoToReviewTarget=function(){
