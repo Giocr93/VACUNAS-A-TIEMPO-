@@ -1,0 +1,52 @@
+(function(){
+"use strict";
+const api=()=>window.VATClinicalSafety, vapi=()=>window.VATOpenVials, D=()=>window.data||{}, str=x=>String(x??""), norm=x=>str(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const node=(tag,t)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;return e};
+const today=()=>window.isoToday?.()||new Date().toISOString().slice(0,10);
+const patient=()=>D().patients?.find(p=>str(p.id)===str(document.getElementById("vatV165Patient")?.value));
+const current=r=>r.querySelector(".m65-mode,.v166-mode")?.value==="current";
+const lotSelect=r=>r.querySelector(".m65-lot,.v166-lot");
+const lotOf=r=>D().inventory?.find(l=>str(l.id)===str(lotSelect(r)?.value));
+const vaccine=r=>r.dataset.vaccine||r.querySelector(".m65-vaccine")?.value;
+const dateOf=r=>r.querySelector(".m65-date,.v166-date")?.value||today();
+const eligible=l=>l&&l.active!==false&&Number(l.qty)>0&&str(l.expiry)>=today();
+const invalidate=()=>window.vatV180Invalidate?.();
+function refreshPatient(){
+ const p=patient(),sel=document.getElementById("vatV165Patient");let el=document.getElementById("vatBetaPatientFloat");
+ if(!sel||!p){el?.remove();return}
+ if(!el){el=node("aside");el.id="vatBetaPatientFloat";el.style.cssText="position:fixed;top:32px;right:8px;z-index:9999;max-width:min(92vw,440px);background:#fff;color:#17324d;border:2px solid #1784a6;border-radius:10px;box-shadow:0 3px 12px #0003;padding:8px 12px;font:14px system-ui;";document.body.append(el);}
+ let age="Edad no disponible";if(p.birth){const b=new Date(p.birth+"T12:00:00"),d=new Date();if(!isNaN(b)&&b<=d){let m=(d.getFullYear()-b.getFullYear())*12+d.getMonth()-b.getMonth();if(d.getDate()<b.getDate())m--;age=m>=12?Math.floor(m/12)+" años "+m%12+" meses":m+" meses";if(m===0)age=Math.max(0,Math.floor((d-b)/86400000))+" días (aprox.)"}}
+ const label=[p.name,p.pat||p.lastName,p.mat||p.secondLastName].filter(Boolean).join(" ")+" · "+age+" · Nac. "+(p.birth||"sin fecha");if(el.textContent!==label)el.textContent=label;
+}
+function validVials(l,d){try{return (vapi()?.availableVials(l,d)||[]).filter(v=>new Date(v.openedAt)<=new Date()&&vapi().state(v).end&&new Date()<vapi().state(v).end)}catch(_){return[]}}
+function rowUI(r){
+ if(r.dataset.vatSource==="quick")return;
+ const l=lotOf(r),f=api()?.family(vaccine(r)),isCurrent=current(r);
+ let box=r.querySelector(".vat-beta-vial-tools");
+ if(!box){box=node("div");box.className="vat-beta-vial-tools";box.style.cssText="margin:8px 0;padding:8px;border-radius:8px;background:#fff6e5;border:1px solid #e0b56b;color:#503100";r.append(box);}
+ const weightNeeded=f==="bcg"&&isCurrent;
+ let w=r.querySelector(".vat-beta-bcg-weight");
+ if(weightNeeded&&!w){const label=node("label","BCG · peso actual medido (gramos): mínimo 2,000 g. ");w=node("input");w.type="number";w.min="1";w.step="1";w.inputMode="numeric";w.className="vat-beta-bcg-weight";w.placeholder="Ej. 2500";w.addEventListener("input",invalidate);label.className="vat-beta-weight-label";label.style.cssText="display:block;padding:8px;background:#fff6e5;color:#503100";label.append(w);r.append(label);}
+ if(w)w.closest("label").hidden=!weightNeeded;
+ if(!isCurrent||!l||!api()?.vialRequired(vaccine(r),l)){box.hidden=true;return}
+ box.hidden=false;const list=validVials(l,dateOf(r));const expired=(D().openVials||[]).filter(v=>str(v.inventoryId)===str(l.id)&&v.status==="open"&&vapi()?.state(v)?.needsDisposal);
+ const all=(D().inventory||[]).filter(x=>eligible(x)&&api()?.family(x.vaccine)===f).flatMap(x=>validVials(x,dateOf(r)).map(v=>({x,v})));
+ const old=box.querySelector("select")?.value||r.dataset.vatBetaVial||"";
+ const sig=JSON.stringify([l.id,list.map(v=>[v.id,v.remaining]),expired.map(v=>v.id),all.map(x=>x.v.id),eligible(l)]);
+ if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.replaceChildren();
+ const msg=node("div",list.length?"Frasco vigente disponible.":expired.length?"⛔ Frasco vencido por tiempo de apertura. No utilizar; verifica desecho.":"No existe frasco abierto vigente para este lote.");box.append(msg);
+ if(list.length){const sel=node("select");sel.className="vat-safety-vial";sel.append(new Option("Seleccionar frasco físico",""));list.forEach(v=>sel.append(new Option((v.physicalCode||v.id)+" · "+v.remaining+" dosis",v.id)));sel.value=list.length===1?str(list[0].id):old; r.dataset.vatBetaVial=sel.value;sel.onchange=()=>{r.dataset.vatBetaVial=sel.value;invalidate()};box.append(sel)}else delete r.dataset.vatBetaVial;
+ const others=all.filter(o=>str(o.x.id)!==str(l.id));if(others.length){const label=node("div","Hay frascos vigentes de este biológico en otros lotes:");box.append(label);for(const o of others){const b=node("button","Usar "+o.x.lot+" · "+(o.v.physicalCode||o.v.id));b.type="button";b.className="btn secondary";b.onclick=()=>{const s=lotSelect(r);if(![...s.options].some(x=>x.value===str(o.x.id))){alert("Este lote no está disponible para la captura. Revisa inventario.");return}s.value=str(o.x.id);r.dataset.vatBetaVial=str(o.v.id);s.dispatchEvent(new Event("change",{bubbles:true}));invalidate();box.dataset.sig="";rowUI(r);};box.append(b)}}
+ if(eligible(l)){const b=node("button",list.length||others.length?"Abrir otro frasco (justificar)":"Abrir frasco");b.type="button";b.className="btn";b.style.cssText="background:#f4b400;color:#2e2100;font-weight:700;margin:5px";b.onclick=()=>{vapi()?.open(l.id);invalidate()};box.append(b)}
+}
+function tick(){try{refreshPatient();document.querySelectorAll(".vat-v166-item,#vatV165Rows .vat-v165-row").forEach(rowUI)}catch(e){console.warn("BETA: herramientas de captura",e)}}
+document.addEventListener("change",()=>setTimeout(tick,10));document.addEventListener("DOMContentLoaded",tick);setInterval(tick,700);
+window.vatBetaWarningDialog=function(items){return new Promise(resolve=>{
+ const wrap=node("div");wrap.style.cssText="position:fixed;inset:0;background:#0009;z-index:2147483100;display:grid;place-items:center;padding:16px";
+ const panel=node("div");panel.style.cssText="background:white;color:#183247;border-radius:14px;padding:18px;max-width:540px;width:100%;max-height:85vh;overflow:auto";panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.append(node("h3","⚠️ Advertencias clínicas"));
+ const ul=node("ul");items.forEach(x=>ul.append(node("li",x.message)));panel.append(ul,node("p","Corrige la captura o confirma que revisaste estas advertencias. Un antecedente con incidencia no equivale a una aplicación autorizada."));
+ const finish=v=>{wrap.remove();resolve(v)};
+ const edit=node("button","Editar captura");edit.type="button";edit.className="btn secondary";edit.onclick=()=>{finish(false);const i=items.find(x=>x.rowIndex)?.rowIndex;if(i)window.vatV2340GoToReviewTarget?.(i);else document.getElementById("vatV165Rows")?.scrollIntoView({block:"center"});};
+ const go=node("button","Confirmar advertencia");go.type="button";go.className="btn primary";go.onclick=()=>finish(true);panel.append(edit,go);wrap.append(panel);document.body.append(wrap);edit.focus();
+})};
+})();
