@@ -151,7 +151,7 @@ c=replace_once(c," const rows=census.areas.map(a=>{const ps=areaPatientIds(a).ma
 c=replace_once(c," const total=rows.reduce", """ const linked=seen.size,unlinked=[...active.entries()].filter(([id])=>!seen.has(id)).map(([,p])=>p);
  const pending={a:{ageb:'Sin sectorizar',sector:'—',locality:'Sin vivienda vinculada'},blocks:0,homes:0,total:unlinked.length,under1:0,one4:0,five9:0,ten19:0,twenty59:0,sixty:0,unknown:0,up:0,follow:0};unlinked.forEach(p=>{pending[ageBand(p)]++;const e=clinicalEvaluation(p);if(e){if(Number(e?.counts?.due||0)===0&&Number(e?.counts?.outOfTime||0)===0)pending.up++;else pending.follow++;}});if(unlinked.length)rows.push(pending);
  const total=rows.reduce""")
-c=replace_once(c,"\${total.total||0} personas censadas","\${total.total||0} registrados · \${linked} vinculados · \${unlinked.length} sin sectorizar")
+c=replace_once(c,"${total.total||0} personas censadas","${total.total||0} registrados · ${linked} vinculados · ${unlinked.length} sin sectorizar")
 c=replace_once(c,"La población no vinculada a una vivienda todavía no forma parte de esta tabla.","La fila Sin sectorizar incluye pacientes sin vivienda vinculada; no se les asigna una AGEB ficticia.")
 cpath.write_text(c,"utf-8")
 shutil.copyfile(Path("beta/clinical-ui.js"),OUT/"beta-clinical-ui.js")
