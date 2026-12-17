@@ -69,7 +69,7 @@ with ThreadPoolExecutor(max_workers=6) as pool: list(pool.map(copy,sorted(paths)
 (OUT/ACCESS).write_text("// BETA: no recuperación de cuentas reales.\n","utf-8")
 auth=(OUT/AUTH).read_text("utf-8")
 auth=replace_once(auth," prepareLoginUI();", """ const form=document.getElementById('loginForm');
- if(form){const fresh=form.cloneNode(false);form.replaceWith(fresh);fresh.innerHTML='<h2>VAT Profesional BETA</h2><p>Solo pruebas con datos ficticios. No uses credenciales reales.</p><button type="button" class="btn primary" id="vatDemoEnter">Entrar a unidad de demostración</button><p id="loginMsg"></p>';fresh.querySelector('#vatDemoEnter').addEventListener('click',()=>{const msg=document.getElementById('loginMsg');try{const id='00000000-0000-4000-8000-000000000001',unit='00000000-0000-4000-8000-000000000002';mirrorCloudUser({user:{id,email:'demo@example.invalid'}},{id,full_name:'Enfermería DEMO',role:'administrador',unit_id:unit,units:{id:unit,name:'Unidad ficticia BETA'},active:true});sessionStorage.removeItem('vat_cloud_session');sessionStorage.setItem('vat_offline_session','active');history.replaceState(null,'',location.pathname+'#/dashboard');openApp();if(document.getElementById('app')?.classList.contains('hidden'))throw new Error('La sesión local no fue reconocida');}catch(e){document.getElementById('app')?.classList.add('hidden');document.getElementById('login')?.classList.remove('hidden');if(msg)msg.textContent='Error BETA: '+String(e.message||e);console.error('BETA login',e);}});}
+ if(form){const fresh=form.cloneNode(false);form.replaceWith(fresh);fresh.innerHTML='<h2>VAT Profesional BETA</h2><p>Solo pruebas con datos ficticios. No uses credenciales reales.</p><button type="button" class="btn primary" id="vatDemoEnter">Entrar a unidad de demostración</button><p id="loginMsg"></p>';fresh.querySelector('#vatDemoEnter').addEventListener('click',()=>{const id='00000000-0000-4000-8000-000000000001';mirrorCloudUser({user:{id,email:'demo@example.invalid'}},{id,full_name:'Enfermería DEMO',role:'administrador',unit_id:'00000000-0000-4000-8000-000000000002',unit_name:'Unidad ficticia BETA',active:true});sessionStorage.removeItem('vat_cloud_session');sessionStorage.setItem('vat_offline_session','active');openApp();});}
  window.signOut=()=>{sessionStorage.clear();location.reload()};
  return;""")
 (OUT/AUTH).write_text(auth,"utf-8")
@@ -166,8 +166,7 @@ c=replace_once(c,"${total.total||0} personas censadas","${total.total||0} regist
 c=replace_once(c,"La población no vinculada a una vivienda todavía no forma parte de esta tabla.","La fila Sin sectorizar incluye pacientes sin vivienda vinculada; no se les asigna una AGEB ficticia.")
 cpath.write_text(c,"utf-8")
 shutil.copyfile(Path("beta/clinical-ui.js"),OUT/"beta-clinical-ui.js")
-shutil.copyfile(Path("beta/clinical-timing.js"),OUT/"beta-clinical-timing.js")
-html=replace_once(html,"</body>",'<script src="beta-clinical-ui.js?v=4"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-clinical-ui.js?v=2"></script></body>')
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
