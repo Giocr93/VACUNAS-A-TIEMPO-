@@ -113,6 +113,26 @@ g=replace_once(g,"const recheck=plans.flatMap(x=>gate({patient:p,row:x.row,lot:x
 g=replace_once(g,"screening:{reviewed:true,alerts:[]}","screening:{reviewed:true,alerts:plan.result.warnings.map(w=>({code:w.code,message:w.message})),bcgWeightGrams:Number(x.row?.querySelector('.vat-beta-bcg-weight')?.value)||null}")
 g=replace_once(g,"const failures=plans.flatMap(x=>x.result.errors);","const failures=plans.flatMap(x=>x.result.errors.map(e=>({...e,rowIndex:x.row.index})));")
 g=replace_once(g,"function showErrors(msg,items){","function showErrors(msg,items){window.vatBetaErrorDialog?.(items);")
+g=replace_once(g," if(!row.date)errors.push", """ const timing=window.VATBetaTiming;
+ if(timing&&patient?.birth&&row.date){
+  const f2=timing.fam(row.vaccine),n=timing.dn(row.dose),primary=(f2==='hex'&&n>=1&&n<=3)||(['rota','neumo'].includes(f2)&&n>=1&&n<=2);
+  const motive=row.row?.querySelector('.vat-beta-accelerated')?.value||'',risk=row.row?.querySelector('.vat-beta-risk')?.value||timing.risk(patient);
+  if(primary){
+   const min=timing.add(patient.birth,42+28*(n-1));
+   if(row.date<min)errors.push({code:'EXACT_MIN_AGE',message:'No cumple la edad mínima de '+(6+4*(n-1))+' semanas.'});
+   if(n>1){const prev=timing.valid(patient,row.date).filter(v=>timing.fam(v.vaccine)===f2&&timing.dn(v.dose)===n-1&&v.date<row.date).sort((a,b)=>a.date.localeCompare(b.date)).at(-1);if(!prev||row.date<timing.add(prev.date,28))errors.push({code:'EXACT_MIN_INTERVAL',message:'Se requiere dosis previa válida y un intervalo mínimo de 28 días.'});}
+   if(row.date>=min&&row.date<timing.month(patient.birth,n*2)&&!timing.MOTIVES.includes(motive))errors.push({code:'ACCELERATED_REASON_REQUIRED',message:'Selecciona el motivo de esquema acelerado antes de guardar.'});
+  }
+  if(f2==='flu'){
+   if(row.date<timing.month(patient.birth,6))errors.push({code:'FLU_MIN_AGE',message:'Influenza: edad mínima de seis meses.'});
+   if(timing.season(row.date)&&row.date>=timing.month(patient.birth,60)&&row.date<timing.month(patient.birth,720)&&!timing.RISK.includes(risk))errors.push({code:'FLU_RISK_REQUIRED',message:'Documenta el grupo de riesgo para la aplicación durante esta campaña.'});
+  }
+ }
+ if(!row.date)errors.push""")
+g=replace_once(g,"screening:{reviewed:true,alerts:plan.result.warnings.map","screening:{acceleratedReason:x.mode==='current'?(x.row?.querySelector('.vat-beta-accelerated')?.value||''):'',influenzaRisk:x.mode==='current'&&family(x.vaccine)==='influenza'?(x.row?.querySelector('.vat-beta-risk')?.value||window.VATBetaTiming?.risk(p)||''):'',reviewed:true,alerts:plan.result.warnings.map")
+g=replace_once(g,"   if(typeof window.save==='function')window.save();","""   const documentedRisk=created.map(v=>v.screening?.influenzaRisk).find(v=>window.VATBetaTiming?.RISK.includes(v));
+   if(documentedRisk)p.clinicalProfile={...(p.clinicalProfile||{}),influenzaRisk:documentedRisk};
+   if(typeof window.save==='function')window.save();""")
 gate_path.write_text(g,"utf-8")
 # Educational review uses the identical gate for every row, including histories.
 edu=OUT/"js/modules/module-06-vat-v180-script.js"
@@ -134,6 +154,11 @@ q=replace_once(q," if(history){\n   const origin=row.querySelector('.m65-origin'
  const vial=item.querySelector('.vat-safety-vial');if(vial){row.querySelectorAll('.vat-safety-vial').forEach(x=>x.remove());const copy=vial.cloneNode(true);copy.value=vial.value;row.append(copy);}
  if(history){
    const origin=row.querySelector('.m65-origin');""")
+q=replace_once(q," window.vatV165ApplyClinicalDefaults?.(row);",""" for(const key of ['accelerated','risk']){
+  row.querySelectorAll('.vat-beta-'+key).forEach(el=>el.remove());
+  const original=item.querySelector('.vat-beta-'+key);if(original){const copy=original.cloneNode(true);copy.value=original.value;row.append(copy);}
+ }
+ window.vatV165ApplyClinicalDefaults?.(row);""")
 quick.write_text(q,"utf-8")
 # Opening requires a reason if any eligible vial of the same biological exists.
 vpath=OUT/"js/modules/module-38-vat-v19304g-open-vials.js"
@@ -173,7 +198,7 @@ st=replace_once(st,"esc(x.reason||x.action||'Sugerida para valoración hoy')","e
 st=replace_once(st,'  <div class="vat-v166-sub"><div class="vat-v166-grid">','  <div class="vat-v166-sub">${x.minimumReason?`<details class="vat-beta-minimum"><summary>Fecha mínima: ${esc(x.minimumDate||"—")}</summary><small>${esc(x.minimumReason)}</small></details>`:""}<div class="vat-v166-grid">')
 suggest.write_text(st,"utf-8")
 shutil.copyfile(Path("beta/clinical-ui.js"),OUT/"beta-clinical-ui.js")
-html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=5"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=6"></script></body>')
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
