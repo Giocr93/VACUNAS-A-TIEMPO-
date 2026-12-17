@@ -165,8 +165,15 @@ c=replace_once(c," const total=rows.reduce", """ const linked=seen.size,unlinked
 c=replace_once(c,"${total.total||0} personas censadas","${total.total||0} registrados · ${linked} vinculados · ${unlinked.length} sin sectorizar")
 c=replace_once(c,"La población no vinculada a una vivienda todavía no forma parte de esta tabla.","La fila Sin sectorizar incluye pacientes sin vivienda vinculada; no se les asigna una AGEB ficticia.")
 cpath.write_text(c,"utf-8")
+# Complementary timing: load after native engines, without modifying login.
+shutil.copyfile(Path("beta/clinical-timing.js"),OUT/"beta-clinical-timing.js")
+suggest=OUT/"js/modules/module-03-vat-v166-script.js"
+st=suggest.read_text("utf-8")
+st=replace_once(st,"esc(x.reason||x.action||'Sugerida para valoración hoy')","esc(x.accelerated?'Valorar esquema acelerado':x.reason||x.action||'Sugerida para valoración hoy')")
+st=replace_once(st,'  <div class="vat-v166-sub"><div class="vat-v166-grid">','  <div class="vat-v166-sub">${x.minimumReason?`<details class="vat-beta-minimum"><summary>Fecha mínima: ${esc(x.minimumDate||"—")}</summary><small>${esc(x.minimumReason)}</small></details>`:""}<div class="vat-v166-grid">')
+suggest.write_text(st,"utf-8")
 shutil.copyfile(Path("beta/clinical-ui.js"),OUT/"beta-clinical-ui.js")
-html=replace_once(html,"</body>",'<script src="beta-clinical-ui.js?v=2"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=5"></script></body>')
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
