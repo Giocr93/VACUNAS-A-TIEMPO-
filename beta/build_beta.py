@@ -85,6 +85,12 @@ html=re.sub(r'<link\b[^>]*\brel=["\x27]manifest["\x27][^>]*>','',html,flags=re.I
 html=re.sub(r'<title>.*?</title>','<title>VAT Profesional BETA · solo pruebas</title>',html,count=1,flags=re.I|re.S)
 html=replace_once(html,"</head>",'<style>#vatBetaWarning{position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#8a3600;color:white;text-align:center;padding:6px;font:700 12px system-ui;pointer-events:none}body{padding-top:28px!important}</style></head>')
 html=replace_once(html,"</body>",'<div id="vatBetaWarning">BETA LOCAL · SOLO DATOS FICTICIOS · SIN SINCRONIZACIÓN</div></body>')
+# Synthetic fixtures must be installed after unit-context and before module-01 loads its local data.
+shutil.copyfile(Path("beta/demo-data.js"),OUT/"beta-demo-data.js")
+match=re.search(r'<script\b[^>]*\bsrc=["\x27](?:\./)?js/modules/module-01\.js(?:\?[^"\x27]*)?["\x27][^>]*>',html,flags=re.I)
+if not match: raise SystemExit("BETA: no se encontró módulo principal")
+if "js/core/unit-context.js" not in html[:match.start()]: raise SystemExit("BETA: falta contexto de unidad previo")
+html=html[:match.start()]+'<script src="beta-demo-data.js?v=1"></script>'+html[match.start():]
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
