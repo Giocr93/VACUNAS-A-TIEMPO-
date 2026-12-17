@@ -67,7 +67,36 @@ const compactStyle=document.createElement("style");
 compactStyle.textContent="@media(max-width:760px){.vat-v166-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}.vat-v166-grid input,.vat-v166-grid select{min-width:0;max-width:100%;width:100%;box-sizing:border-box;font-size:16px}.vat-v166-stock,.vat-v166-manual,.vat-v170-site-note{grid-column:1/-1}.vat-v166-item{padding:8px!important}} .vat-v166-item:not(.selected)>.vat-beta-vial-tools,.vat-v166-item:not(.selected)>.vat-beta-weight-label{display:none!important} .vat-v166-item .vat-v170-site-note{font-size:.85rem}";
 document.head.append(compactStyle);
 let pendingDecision=null;
-function decisionKey(v,d){return norm(v).trim()+"|"+norm(d).trim()}
+function decisionKey(v,d){
+ const dose=norm(d).trim().replace(/[ªº°]/g,"");
+ const aliases={"1ra":"1","1a":"1","primera":"1","1":"1","2da":"2","2a":"2","segunda":"2","2":"2","3ra":"3","3a":"3","tercera":"3","3":"3"};
+ const raw=dose.replace(/\s+dosis$/,"");
+ return norm(v).trim().replace(/\s+/g," ")+"|"+(aliases[raw]||raw);
+}
+function transferDecision(){
+ const p=pendingDecision;if(!p)return;
+ const sel=document.getElementById("vatV165Patient"),panel=document.querySelector("#vatV165Suggest .vat-v166-panel:not(.vat-history-panel)");
+ if(String(sel?.value)!==p.id||!panel)return;
+ const items=[...panel.querySelectorAll(".vat-v166-item")];
+ if(!items.length)return;
+ const matched=[];
+ for(const key of p.keys){
+  const item=items.find(i=>decisionKey(i.dataset.vaccine,i.dataset.dose)===key);
+  const c=item?.querySelector(".v166-check");if(!c)continue;
+  if(!c.checked){c.checked=true;if(typeof window.vatV166Toggle==="function")window.vatV166Toggle(c);else item.classList.add("selected");c.dispatchEvent(new Event("change",{bubbles:true}));}
+  matched.push(item);
+ }
+ if(!panel.querySelector(".vat-beta-transfer-status")){
+  const msg=node("div",matched.length+" de "+p.keys.length+" vacunas preparadas desde decisión clínica. "+(matched.length===p.keys.length?"Confirma lotes y datos.":"Las no coincidentes requieren revisión manual."));msg.className="notice vat-beta-transfer-status";panel.prepend(msg);
+ }
+ if(!p.scrolled&&matched.length){p.scrolled=true;(matched.find(x=>!lotSelect(x)?.value)||matched[0]).scrollIntoView({block:"center",behavior:"smooth"});}
+}
+// The native renderer replaces the suggestion DOM repeatedly during navigation.
+// Apply the selection immediately after each render during the handoff.
+const nativeSuggestions=window.vatV166RenderSuggestions;
+if(typeof nativeSuggestions==="function")window.vatV166RenderSuggestions=function(p){
+ const result=nativeSuggestions.apply(this,arguments);transferDecision();return result;
+};
 function updateQuickFlow(){
  document.getElementById("vatBetaQuickFloat")?.remove();
  const card=document.querySelector("#view .clinical-decision");
@@ -85,18 +114,15 @@ function updateQuickFlow(){
    const btn=node("button","Preparar vacunas seleccionadas");btn.type="button";btn.className="btn primary";btn.disabled=true;
    const checks=()=>[...card.querySelectorAll(".vat-beta-decision-check:checked")];
    card.addEventListener("change",()=>{const n=checks().length;btn.disabled=!n;btn.textContent=n?"Preparar "+n+" vacuna"+(n===1?"":"s"):"Preparar vacunas seleccionadas"});
-   btn.onclick=()=>{const keys=checks().map(c=>c.dataset.key);if(!keys.length)return;pendingDecision={id:String(id).replace(/^['"]|['"]$/g,""),keys,until:Date.now()+10000};patientButton.click()};
+   btn.onclick=()=>{const keys=checks().map(c=>c.dataset.key);if(!keys.length)return;pendingDecision={id:String(id).replace(/^['"]|['"]$/g,""),keys,until:Date.now()+15000};patientButton.click()};
    bar.append(btn);card.append(bar);
   }
  }
  if(pendingDecision){
   if(Date.now()>pendingDecision.until){pendingDecision=null;return}
-  const sel=document.getElementById("vatV165Patient"),panel=document.querySelector("#view .vat-v166-panel");if(!panel||String(sel?.value)!==pendingDecision.id)return;
-  const items=[...panel.querySelectorAll(".vat-v166-item")];if(!items.length)return;
-  const matched=[];for(const item of items){const key=decisionKey(item.dataset.vaccine,item.dataset.dose);if(!pendingDecision.keys.includes(key))continue;const c=item.querySelector(".v166-check");if(!c)continue;if(!c.checked){c.checked=true;c.dispatchEvent(new Event("change",{bubbles:true}))}matched.push(item);rowUI(item);}
-  const missing=pendingDecision.keys.length-matched.length;pendingDecision=null;
-  const msg=node("div",matched.length+" vacuna(s) preparadas desde decisión clínica."+(missing?" "+missing+" no coincidieron con el formulario; revisa manualmente.":" Confirma lotes y datos antes de revisar."));msg.className="notice";panel.prepend(msg);
-  (matched.find(x=>!lotSelect(x)?.value)||matched[0]||panel).scrollIntoView({block:"start",behavior:"smooth"});
+  if(!pendingDecision.lastPanel||pendingDecision.lastPanel!==document.querySelector("#vatV165Suggest .vat-v166-panel:not(.vat-history-panel)")){
+   transferDecision();pendingDecision.lastPanel=document.querySelector("#vatV165Suggest .vat-v166-panel:not(.vat-history-panel)");
+  }
  }
 }
 function tick(){try{refreshPatient();updateQuickFlow();document.querySelectorAll(".vat-v166-item,#vatV165Rows .vat-v165-row").forEach(rowUI)}catch(e){console.warn("BETA: herramientas de captura",e)}}
