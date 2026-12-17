@@ -107,10 +107,12 @@ g=replace_once(g,"if(!vials.length)errors.push({code:'OPEN_VIAL_REQUIRED',messag
    if(expired.length)errors.push({code:'VIAL_EXPIRED',message:row.vaccine+' · lote '+lot.lot+': frasco vencido por tiempo de apertura. No utilizar. Selecciona un frasco vigente y registra el desecho conforme al procedimiento.'});
    else errors.push({code:'OPEN_VIAL_REQUIRED',message:""")
 g=replace_once(g,"debes abrir un frasco vigente con volumen suficiente para esta dosis.\u0060});","debes abrir un frasco vigente con volumen suficiente para esta dosis.\u0060});}")
-g=replace_once(g,"function saveAtomic(){","async function saveAtomic(){")
-g=replace_once(g,"const cautions=plans.flatMap(x=>x.result.warnings||[]);if(cautions.length){const text=cautions.map(x=>'• '+x.message).join('\\n');if(!confirm('⚠️ ADVERTENCIAS CLÍNICAS\\n\\n'+text+'\\n\\nLas advertencias no bloquean porque los mínimos configurados se cumplen. ¿Continuar con la revisión?'))return}","const cautions=plans.flatMap(x=>(x.result.warnings||[]).map(w=>({...w,rowIndex:x.row.index})));if(cautions.length){if(!await window.vatBetaWarningDialog(cautions))return}")
+g=replace_once(g,"function saveAtomic(){","let betaWarningApproval='';\nfunction saveAtomic(){")
+g=replace_once(g,"const cautions=plans.flatMap(x=>x.result.warnings||[]);if(cautions.length){const text=cautions.map(x=>'• '+x.message).join('\\n');if(!confirm('⚠️ ADVERTENCIAS CLÍNICAS\\n\\n'+text+'\\n\\nLas advertencias no bloquean porque los mínimos configurados se cumplen. ¿Continuar con la revisión?'))return}","const cautions=plans.flatMap(x=>(x.result.warnings||[]).map(w=>({...w,rowIndex:x.row.index})));if(cautions.length){const key=JSON.stringify([String(p.id),rows.map(x=>[x.mode,x.vaccine,x.dose,x.date,x.lotId,x.manualLot,x.expiry,x.route,x.site,x.volume,x.obs,x.origin,x.row?.querySelector('.vat-safety-vial')?.value||'',x.row?.querySelector('.vat-beta-bcg-weight')?.value||'']),cautions.map(x=>[x.code,x.message])]);if(betaWarningApproval!==key){betaWarningApproval='';window.vatBetaWarningDialog(cautions).then(accepted=>{if(accepted){betaWarningApproval=key;window.vatV165Save();}});return}betaWarningApproval=''}else betaWarningApproval='';")
 g=replace_once(g,"const recheck=plans.flatMap(x=>gate({patient:p,row:x.row,lot:x.lot,batch:rows}).errors);","for(const plan of plans)plan.result=gate({patient:p,row:plan.row,lot:plan.lot,batch:rows});const recheck=plans.flatMap(x=>x.result.errors);")
 g=replace_once(g,"screening:{reviewed:true,alerts:[]}","screening:{reviewed:true,alerts:plan.result.warnings.map(w=>({code:w.code,message:w.message})),bcgWeightGrams:Number(x.row?.querySelector('.vat-beta-bcg-weight')?.value)||null}")
+g=replace_once(g,"const failures=plans.flatMap(x=>x.result.errors);","const failures=plans.flatMap(x=>x.result.errors.map(e=>({...e,rowIndex:x.row.index})));")
+g=replace_once(g,"function showErrors(msg,items){","function showErrors(msg,items){window.vatBetaErrorDialog?.(items);")
 gate_path.write_text(g,"utf-8")
 # Educational review uses the identical gate for every row, including histories.
 edu=OUT/"js/modules/module-06-vat-v180-script.js"
@@ -143,6 +145,15 @@ v=replace_once(v,"f.initial.value=Number(x&&x.dosesPerVial||1);", """const exist
 v=replace_once(v,"if(!x)return;if(family(x.family||x.vaccine)==='bcg'", """if(!x)return;const existing=sameBiologicalOpen(x);if(existing.length&&(!f.secondReason.value||!String(f.secondDetail.value||'').trim())){msg.textContent='Selecciona el motivo y detalla por qué necesitas abrir otro frasco vigente.';return}if(family(x.family||x.vaccine)==='bcg'""")
 v=replace_once(v,"data.openVials.push(v);data.openVialAudit.push({","v.additionalOpeningReason=existing.length?f.secondReason.value:'';v.additionalOpeningDetail=existing.length?f.secondDetail.value.trim():'';data.openVials.push(v);data.openVialAudit.push({additionalOpeningReason:v.additionalOpeningReason,additionalOpeningDetail:v.additionalOpeningDetail,")
 vpath.write_text(v,"utf-8")
+# The later safety gate owns validation and consumption; prevent the obsolete module-39
+# delayed save wrapper from overriding it or consuming an additional dose.
+legacy=OUT/"js/modules/module-39-vat-v19304k-hepb-clinical.js"
+lg=legacy.read_text("utf-8")
+start=lg.index("function patch(){")
+end=lg.index("if(typeof window.vatV192AssistRow",start)
+lg=lg[:start]+"function patch(){\n"+lg[end:]
+legacy.write_text(lg,"utf-8")
+
 # Census: a separate row for unlinked patients and global deduplicated totals.
 cpath=OUT/"js/modules/module-66-vat-v193164-territorial-census.js"
 c=cpath.read_text("utf-8")
