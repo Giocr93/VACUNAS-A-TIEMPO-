@@ -1,0 +1,7 @@
+# BETA: campaña invernal 2026–2027
+
+Fuente: Lineamientos Generales 2026–2027 de CENSIA, Capítulo COVID-19, página 23 (desecho al término de jornada) y Anexo 1, enmienda de 8/oct/2026, cuadro 4 (página 40). https://www.gob.mx/salud%7Ccensia/documentos/lineamientos-de-la-campana-de-vacunacion-para-la-temporada-invernal-2026-2027
+
+Las reglas se limitan a Comirnaty XFG tapa gris oscuro y Spikevax LP.8.1. No se asigna una regla de marca a presentaciones antiguas/desconocidas. Los lotes genéricos no se ofrecen para aplicación actual; se requiere alta verificada. La unidad de inventario para Moderna es un equivalente de 0.5 mL, de modo que una dosis de 0.25 mL consume 0.5 unidades; esto no certifica un máximo de extracciones pediátricas. La existencia y desecho se miden por volumen; la extracción efectiva y técnica aséptica deben verificarse físicamente. El fin de jornada es registrado al abrir, se propone en aperturas siguientes y nunca extiende el límite de punción o caducidad. Al terminar antes de la hora prevista, registrar el desecho por fin de sesión.
+
+Pruebas: `python3 beta/build_beta.py` y `node beta/test-winter.cjs` (en desarrollo se usó el ZIP exacto de la publicación y se verificaron los seis hashes del build). Datos de prueba: DEMO-PFIZER-XFG y DEMO-MODERNA-LP81. Verificar interfaz y publicación antes de considerar una promoción. No se modifican autenticación, producción, Supabase ni las reglas de grupos de riesgo COVID-19 en esta actualización.

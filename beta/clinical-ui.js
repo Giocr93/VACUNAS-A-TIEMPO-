@@ -22,7 +22,7 @@ function refreshPatient(){
  strip.id="vatBetaPatientFloat";strip.dataset.signature=signature;strip.style.position="static";
  el?.remove();view.prepend(strip);
 }
-function validVials(l,d){try{return (vapi()?.availableVials(l,d)||[]).filter(v=>new Date(v.openedAt)<=new Date()&&vapi().state(v).end&&new Date()<vapi().state(v).end)}catch(_){return[]}}
+function validVials(l,d){try{const info=window.VATWinterProducts?.dose(l,patient(),d);if(info&&!info.allowed)return[];return (vapi()?.availableVials(l,d)||[]).filter(v=>(!info||Number(v.remaining)>=info.units)&&new Date(v.openedAt)<=new Date()&&vapi().state(v).end&&new Date()<vapi().state(v).end)}catch(_){return[]}}
 function rowUI(r){
  if(r.dataset.vatSource==="quick")return;
  const isCurrent=current(r),f=api()?.family(vaccine(r)),select=lotSelect(r);
@@ -56,10 +56,11 @@ function rowUI(r){
  const old=box.querySelector("select")?.value||r.dataset.vatBetaVial||"";
  const sig=JSON.stringify([l.id,list.map(v=>[v.id,v.remaining]),expired.map(v=>v.id),all.map(x=>x.v.id),eligible(l)]);
  if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.replaceChildren();
+ const winter=window.VATWinterProducts?.product(l),info=window.VATWinterProducts?.dose(l,p,d);if(winter)box.append(node("div",info?.allowed?"Dosis calculada: "+info.label+" · descuento "+info.units+" equivalente(s) de "+winter.unitMl+" mL":info?.reason||"Verificar indicación"));
  const msg=node("div",list.length?"Frasco vigente disponible.":expired.length?"⛔ Frasco vencido por tiempo de apertura. No utilizar; verifica desecho.":"No existe frasco abierto vigente para este lote.");box.append(msg);
- if(list.length){const sel=node("select");sel.className="vat-safety-vial";sel.append(new Option("Seleccionar frasco físico",""));list.forEach(v=>sel.append(new Option((v.physicalCode||v.id)+" · "+v.remaining+" dosis",v.id)));sel.value=list.length===1?str(list[0].id):old; r.dataset.vatBetaVial=sel.value;sel.onchange=()=>{r.dataset.vatBetaVial=sel.value;invalidate()};box.append(sel)}else delete r.dataset.vatBetaVial;
+ if(list.length){const sel=node("select");sel.className="vat-safety-vial";sel.append(new Option("Seleccionar frasco físico",""));list.forEach(v=>sel.append(new Option((v.physicalCode||v.id)+" · "+(winter?(v.remaining*winter.unitMl).toFixed(2)+" mL restantes":v.remaining+" dosis"),v.id)));sel.value=list.length===1?str(list[0].id):old; r.dataset.vatBetaVial=sel.value;sel.onchange=()=>{r.dataset.vatBetaVial=sel.value;invalidate()};box.append(sel)}else delete r.dataset.vatBetaVial;
  const others=all.filter(o=>str(o.x.id)!==str(l.id));if(others.length){const label=node("div","Hay frascos vigentes de este biológico en otros lotes:");box.append(label);for(const o of others){const b=node("button","Usar "+o.x.lot+" · "+(o.v.physicalCode||o.v.id));b.type="button";b.className="btn secondary";b.onclick=()=>{const s=lotSelect(r);if(![...s.options].some(x=>x.value===str(o.x.id))){alert("Este lote no está disponible para la captura. Revisa inventario.");return}s.value=str(o.x.id);r.dataset.vatBetaVial=str(o.v.id);s.dispatchEvent(new Event("change",{bubbles:true}));invalidate();box.dataset.sig="";rowUI(r);};box.append(b)}}
- if(eligible(l)){const b=node("button",list.length||others.length?"Abrir otro frasco (justificar)":"Abrir frasco");b.type="button";b.className="btn";b.style.cssText="background:#f4b400;color:#2e2100;font-weight:700;margin:5px";b.onclick=()=>{vapi()?.open(l.id);invalidate()};box.append(b)}
+ if(eligible(l)&&(!info||info.allowed)){const b=node("button",list.length||others.length?"Abrir otro frasco (justificar)":"Abrir frasco");b.type="button";b.className="btn";b.style.cssText="background:#f4b400;color:#2e2100;font-weight:700;margin:5px";b.onclick=()=>{vapi()?.open(l.id);invalidate()};box.append(b)}
 }
 
 // Show only the details of selected vaccines; retain the actual form inputs and all validation.

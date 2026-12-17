@@ -66,6 +66,7 @@ const data=read(key,{}),census=read(censusKey,{version:3,areas:[],blocks:[],home
 const force=localStorage.getItem(resetKey)==="1";
 const fixture=makeDemo(new Date());
 if(force||data.betaFixtureVersion!==version){
+ delete data.betaWinter2026Seeded;
  const isDemo=x=>x?.demoFixture===true;
  const ids=new Set((data.patients||[]).filter(isDemo).map(x=>String(x.id)));
  const invIds=new Set((data.inventory||[]).filter(isDemo).map(x=>String(x.id)));
@@ -101,11 +102,22 @@ if(force||data.betaFixtureVersion!==version){
  localStorage.setItem(censusKey,JSON.stringify(census));
  localStorage.removeItem(resetKey);
 }
+// Add only new synthetic lots (preserve existing tests and records).
+const current=read(key,{});
+if(current.betaFixtureVersion===version&&!current.betaWinter2026Seeded){
+ const template=fixture.inventory.find(x=>x.lot==="DEMO-COVID"),add=[
+  {id:989201,productCode:"COVID_XFG_PFIZER",vaccine:"COVID-19 Comirnaty XFG (Pfizer/BioNTech)",lot:"DEMO-PFIZER-XFG",laboratory:"Pfizer/BioNTech (simulación)",presentation:"Tapa gris oscuro · 6 dosis de 0.3 mL",dosesPerVial:6,doseUnitMl:.3,qty:24},
+  {id:989202,productCode:"COVID_LP81_MODERNA",vaccine:"COVID-19 Spikevax LP.8.1 (Moderna)",lot:"DEMO-MODERNA-LP81",laboratory:"Moderna (simulación)",presentation:"2.5 mL · 5 equivalentes de 0.5 mL",dosesPerVial:5,doseUnitMl:.5,qty:20}
+ ];
+ current.inventory=current.inventory||[];for(const x of add)if(!current.inventory.some(y=>y.id===x.id||y.lot===x.lot))current.inventory.push({...template,...x,multidosePolicy:"auto"});
+ current.betaWinter2026Seeded=true;localStorage.setItem(key,JSON.stringify(current));
+}
 document.addEventListener("DOMContentLoaded",()=>{
  const nav=document.getElementById("nav");if(!nav||document.getElementById("vatBetaDemoGuide"))return;
  const panel=document.createElement("details");panel.id="vatBetaDemoGuide";panel.style.cssText="background:#fff;color:#17324d;border:2px solid #e5a34d;border-radius:10px;padding:10px;margin:10px 0;font:14px system-ui";
- panel.innerHTML="<summary><b>🧪 Guía y datos de prueba</b></summary><p>60 pacientes ficticios, 24 lotes, 5 frascos registrados. Los datos son locales en este navegador.</p><p><b>Caducidad:</b> busca Benjamín Prueba Demo. Captura antecedente Td, lote DEMO-HIST, aplicación 20/10/2020, caducidad 05/10/2020. Debe aparecer alerta.</p><p><b>Frascos:</b> busca lotes DEMO-BCG-CERRADO, DEMO-BCG-4H-VENCIDO, DEMO-BCG-6H-VENCIDO, DEMO-SR-6H-VENCIDO y DEMO-TD-ABIERTO. Revisa su estado en Red de Frío.</p><p><b>Motor:</b> Benjamín sin vacunas; Adulta con riesgo. <b>Censo:</b> 48 vinculados y 12 sin AGEB; 10 por grupo de edad. Las correcciones restantes están pendientes.</p><button type='button' id='vatBetaReset'>Restablecer ejemplos DEMO</button>";
+ panel.innerHTML="<summary><b>🧪 Guía y datos de prueba</b></summary><p>60 pacientes ficticios, lotes y frascos de ejemplo; nuevos DEMO-PFIZER-XFG y DEMO-MODERNA-LP81. Los datos son locales en este navegador.</p><p><b>Caducidad:</b> busca Benjamín Prueba Demo. Captura antecedente Td, lote DEMO-HIST, aplicación 20/10/2020, caducidad 05/10/2020. Debe aparecer alerta.</p><p><b>Frascos:</b> busca lotes DEMO-BCG-CERRADO, DEMO-BCG-4H-VENCIDO, DEMO-BCG-6H-VENCIDO, DEMO-SR-6H-VENCIDO y DEMO-TD-ABIERTO. Revisa su estado en Red de Frío.</p><p><b>Motor:</b> Benjamín sin vacunas; Adulta con riesgo. <b>Censo:</b> 48 vinculados y 12 sin AGEB; 10 por grupo de edad. Las correcciones restantes están pendientes.</p><button type='button' id='vatBetaReset'>Restablecer ejemplos DEMO</button>";
  nav.parentElement.insertBefore(panel,nav);
  panel.querySelector("#vatBetaReset").onclick=()=>{if(confirm("Se restablecerán los pacientes, lotes y frascos DEMO y los registros asociados. Los datos independientes de las pruebas se conservarán. ¿Continuar?")){localStorage.setItem(resetKey,"1");location.reload();}};
 },{once:true});
 })();
+

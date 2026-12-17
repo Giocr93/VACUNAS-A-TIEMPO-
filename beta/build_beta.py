@@ -206,8 +206,11 @@ st=replace_once(st,'  <div class="vat-v166-sub"><div class="vat-v166-grid">','  
 suggest.write_text(st,"utf-8")
 shutil.copyfile(Path("beta/clinical-ui.js"),OUT/"beta-clinical-ui.js")
 html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=8"></script></body>')
+from patch_winter import apply as apply_winter
+html=apply_winter(OUT,html,replace_once)
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
 assert "vatDemoEnter" in (OUT/AUTH).read_text("utf-8")
 print("Isolated static BETA assembled; browser functional validation still required.")
+
