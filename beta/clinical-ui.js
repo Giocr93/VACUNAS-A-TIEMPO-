@@ -25,7 +25,14 @@ function refreshPatient(){
 function validVials(l,d){try{return (vapi()?.availableVials(l,d)||[]).filter(v=>new Date(v.openedAt)<=new Date()&&vapi().state(v).end&&new Date()<vapi().state(v).end)}catch(_){return[]}}
 function rowUI(r){
  if(r.dataset.vatSource==="quick")return;
- const l=lotOf(r),f=api()?.family(vaccine(r)),isCurrent=current(r);
+ const isCurrent=current(r),f=api()?.family(vaccine(r)),select=lotSelect(r);
+ // Only propose a compatible lot already offered by the existing capture engine.
+ // Do not replace a manually selected lot or choose between multiple physical vials.
+ if(isCurrent&&select&&!select.value&&f&&dateOf(r)===today()&&(!r.querySelector(".v166-check")||r.querySelector(".v166-check").checked)){
+  const candidates=(D().inventory||[]).filter(x=>eligible(x)&&api()?.family(x.vaccine)===f&&api()?.vialRequired(vaccine(r),x)&&[...select.options].some(o=>o.value===str(x.id))).flatMap(x=>validVials(x,dateOf(r)).map(v=>({x,v})));
+  if(candidates.length===1){select.value=str(candidates[0].x.id);r.dataset.vatBetaVial=str(candidates[0].v.id);select.dispatchEvent(new Event("change",{bubbles:true}));invalidate();}
+ }
+ const l=lotOf(r);
  let box=r.querySelector(".vat-beta-vial-tools");
  if(!box){box=node("div");box.className="vat-beta-vial-tools";box.style.cssText="margin:8px 0;padding:8px;border-radius:8px;background:#fff6e5;border:1px solid #e0b56b;color:#503100";r.append(box);}
  const weightNeeded=f==="bcg"&&isCurrent;
