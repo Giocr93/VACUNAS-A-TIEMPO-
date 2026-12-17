@@ -69,7 +69,7 @@ with ThreadPoolExecutor(max_workers=6) as pool: list(pool.map(copy,sorted(paths)
 (OUT/ACCESS).write_text("// BETA: no recuperación de cuentas reales.\n","utf-8")
 auth=(OUT/AUTH).read_text("utf-8")
 auth=replace_once(auth," prepareLoginUI();", """ const form=document.getElementById('loginForm');
- if(form){const fresh=form.cloneNode(false);form.replaceWith(fresh);fresh.innerHTML='<h2>VAT Profesional BETA</h2><p>Solo pruebas con datos ficticios. No uses credenciales reales.</p><button type="button" class="btn primary" id="vatDemoEnter">Entrar a unidad de demostración</button><p id="loginMsg"></p>';fresh.querySelector('#vatDemoEnter').addEventListener('click',()=>{const id='00000000-0000-4000-8000-000000000001';mirrorCloudUser({user:{id,email:'demo@example.invalid'}},{id,full_name:'Enfermería DEMO',role:'administrador',unit_id:'00000000-0000-4000-8000-000000000002',unit_name:'Unidad ficticia BETA',active:true});sessionStorage.removeItem('vat_cloud_session');sessionStorage.setItem('vat_offline_session','active');openApp();});}
+ if(form){const fresh=form.cloneNode(false);form.replaceWith(fresh);fresh.innerHTML='<h2>VAT Profesional BETA</h2><p>Solo pruebas con datos ficticios. No uses credenciales reales.</p><button type="button" class="btn primary" id="vatDemoEnter">Entrar a unidad de demostración</button><p id="loginMsg"></p>';fresh.querySelector('#vatDemoEnter').addEventListener('click',()=>{const id='00000000-0000-4000-8000-000000000001';mirrorCloudUser({user:{id,email:'demo@example.invalid'}},{id,full_name:'Enfermería DEMO',role:'administrador',unit_id:'00000000-0000-4000-8000-000000000002',unit_name:'Unidad ficticia BETA',active:true});sessionStorage.removeItem('vat_cloud_session');sessionStorage.setItem('vat_offline_session','active');try{openApp();}catch(e){console.error('BETA login',e);const msg=document.getElementById('loginMsg');if(msg)msg.textContent='Error al abrir BETA: '+String(e.message||e);alert('Error al abrir BETA: '+String(e.message||e));}});}
  window.signOut=()=>{sessionStorage.clear();location.reload()};
  return;""")
 (OUT/AUTH).write_text(auth,"utf-8")
@@ -167,7 +167,7 @@ c=replace_once(c,"La población no vinculada a una vivienda todavía no forma pa
 cpath.write_text(c,"utf-8")
 shutil.copyfile(Path("beta/clinical-ui.js"),OUT/"beta-clinical-ui.js")
 shutil.copyfile(Path("beta/clinical-timing.js"),OUT/"beta-clinical-timing.js")
-html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=1"></script><script src="beta-clinical-ui.js?v=3"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-clinical-ui.js?v=3"></script></body>')
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
