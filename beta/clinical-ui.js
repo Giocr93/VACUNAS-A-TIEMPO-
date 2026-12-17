@@ -37,12 +37,15 @@ function rowUI(r){
  if(t&&p?.birth&&isCurrent&&d){
   const n=t.dn(dose),primary=(f2==="hex"&&n>=1&&n<=3)||(["rota","neumo"].includes(f2)&&n>=1&&n<=2);
   const early=primary&&d<t.month(p.birth,n*2),riskNeeded=f2==="flu"&&t.season(d)&&d>=t.month(p.birth,60)&&d<t.month(p.birth,720);
-  for(const [kind,needed,choices,initial] of [["accelerated",early,t.MOTIVES,""],["risk",riskNeeded,t.RISK,t.risk(p)]]){
+  const groups=f2==="covid"?t.covid(p,d)[0]?.choices||[]:[];
+  const context=JSON.stringify([p.id,d,groups]);
+  if(r.dataset.covidContext!==context){r.querySelector(".vat-beta-covid-risk-label")?.remove();r.dataset.covidContext=context}
+  for(const [kind,needed,choices,initial] of [["covid-risk",groups.length,groups,""],["accelerated",early,t.MOTIVES,""],["risk",riskNeeded,t.RISK,t.risk(p)]]){
    let label=r.querySelector(".vat-beta-"+kind+"-label");
    if(!needed){label?.remove();continue}
-   if(!label){label=node("label",kind==="risk"?"Grupo de riesgo influenza":"Motivo de esquema acelerado");label.className="vat-beta-"+kind+"-label";label.style.cssText="display:block;margin:6px 0";const sel=node("select");sel.className="vat-beta-"+kind;sel.append(new Option("Seleccionar…",""));choices.forEach(x=>sel.append(new Option(x,x)));sel.value=initial;sel.onchange=invalidate;label.append(sel);r.append(label);}
+   if(!label){label=node("label",kind==="covid-risk"?"Indicación COVID-19":kind==="risk"?"Grupo de riesgo influenza":"Motivo de esquema acelerado");label.className="vat-beta-"+kind+"-label";label.style.cssText="display:block;margin:6px 0";const sel=node("select");sel.className="vat-beta-"+kind;sel.append(new Option("Seleccionar…",""));choices.forEach(x=>sel.append(new Option(x,x)));sel.value=initial;sel.onchange=invalidate;label.append(sel);r.append(label);}
   }
- }else{r.querySelector(".vat-beta-accelerated-label")?.remove();r.querySelector(".vat-beta-risk-label")?.remove();}
+ }else{r.querySelector(".vat-beta-covid-risk-label")?.remove();r.querySelector(".vat-beta-accelerated-label")?.remove();r.querySelector(".vat-beta-risk-label")?.remove();}
 
  let box=r.querySelector(".vat-beta-vial-tools");
  if(!box){box=node("div");box.className="vat-beta-vial-tools";box.style.cssText="margin:8px 0;padding:8px;border-radius:8px;background:#fff6e5;border:1px solid #e0b56b;color:#503100";r.append(box);}

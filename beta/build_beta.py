@@ -114,6 +114,16 @@ g=replace_once(g,"screening:{reviewed:true,alerts:[]}","screening:{reviewed:true
 g=replace_once(g,"const failures=plans.flatMap(x=>x.result.errors);","const failures=plans.flatMap(x=>x.result.errors.map(e=>({...e,rowIndex:x.row.index})));")
 g=replace_once(g,"function showErrors(msg,items){","function showErrors(msg,items){window.vatBetaErrorDialog?.(items);")
 g=replace_once(g," if(!row.date)errors.push", """ const timing=window.VATBetaTiming;
+ if(f==='covid'){
+  const group=row.row?.querySelector('.vat-beta-covid-risk')?.value||'';
+  const item=timing&&patient?.birth&&row.date&&timing.covid(patient,row.date,undefined,group)[0];
+  if(!item||item.status!=='due')errors.push({code:'COVID_ELIGIBILITY',message:!item?'COVID-19 fuera de edad o campaña. Verifica fecha y lineamiento.':item.status==='upcoming'?'COVID-19 disponible desde '+item.minimumDate+'. '+item.minimumReason:item.reason});
+  else if(norm(row.dose)!==norm(item.dose)&&!(timing.dn(item.dose)&&timing.dn(item.dose)===timing.dn(row.dose)))errors.push({code:'COVID_DOSE',message:'COVID-19: corresponde '+item.dose+'.'});
+  if((batch||[]).some(x=>x!==row&&timing?.fam(x.vaccine)==='covid'&&x.mode!=='current'))errors.push({code:'COVID_HISTORY',message:'Guarda primero el antecedente de COVID-19 y vuelve a evaluar.'});
+  const pf=lot?.productCode==='COVID_XFG_PFIZER';
+  const target=pf?'Región deltoidea del brazo de menor uso':ageMonths(patient,row.date)<19?'Muslo anterolateral izquierdo':'Región deltoidea izquierda';
+  if(!(pf?['Región deltoidea izquierda','Región deltoidea derecha'].some(s=>sameSite(row.site,s)):sameSite(row.site,target)))errors.push({code:'COVID_SITE',message:'COVID-19: '+target});
+ }
  if(timing&&patient?.birth&&row.date){
   const f2=timing.fam(row.vaccine),n=timing.dn(row.dose),primary=(f2==='hex'&&n>=1&&n<=3)||(['rota','neumo'].includes(f2)&&n>=1&&n<=2);
   const motive=row.row?.querySelector('.vat-beta-accelerated')?.value||'',risk=row.row?.querySelector('.vat-beta-risk')?.value||timing.risk(patient);
@@ -129,7 +139,7 @@ g=replace_once(g," if(!row.date)errors.push", """ const timing=window.VATBetaTim
   }
  }
  if(!row.date)errors.push""")
-g=replace_once(g,"screening:{reviewed:true,alerts:plan.result.warnings.map","screening:{acceleratedReason:x.mode==='current'?(x.row?.querySelector('.vat-beta-accelerated')?.value||''):'',influenzaRisk:x.mode==='current'&&family(x.vaccine)==='influenza'?(x.row?.querySelector('.vat-beta-risk')?.value||window.VATBetaTiming?.risk(p)||''):'',reviewed:true,alerts:plan.result.warnings.map")
+g=replace_once(g,"screening:{reviewed:true,alerts:plan.result.warnings.map","screening:{covidRisk:x.mode==='current'&&family(x.vaccine)==='covid'?(x.row?.querySelector('.vat-beta-covid-risk')?.value||''):'',acceleratedReason:x.mode==='current'?(x.row?.querySelector('.vat-beta-accelerated')?.value||''):'',influenzaRisk:x.mode==='current'&&family(x.vaccine)==='influenza'?(x.row?.querySelector('.vat-beta-risk')?.value||window.VATBetaTiming?.risk(p)||''):'',reviewed:true,alerts:plan.result.warnings.map")
 g=replace_once(g,"   if(typeof window.save==='function')window.save();","""   const documentedRisk=created.map(v=>v.screening?.influenzaRisk).find(v=>window.VATBetaTiming?.RISK.includes(v));
    if(documentedRisk)p.clinicalProfile={...(p.clinicalProfile||{}),influenzaRisk:documentedRisk};
    if(typeof window.save==='function')window.save();""")
@@ -154,11 +164,16 @@ q=replace_once(q," if(history){\n   const origin=row.querySelector('.m65-origin'
  const vial=item.querySelector('.vat-safety-vial');if(vial){row.querySelectorAll('.vat-safety-vial').forEach(x=>x.remove());const copy=vial.cloneNode(true);copy.value=vial.value;row.append(copy);}
  if(history){
    const origin=row.querySelector('.m65-origin');""")
-q=replace_once(q," window.vatV165ApplyClinicalDefaults?.(row);",""" for(const key of ['accelerated','risk']){
+q=replace_once(q," window.vatV165ApplyClinicalDefaults?.(row);",""" for(const key of ['accelerated','risk','covid-risk']){
   row.querySelectorAll('.vat-beta-'+key).forEach(el=>el.remove());
   const original=item.querySelector('.vat-beta-'+key);if(original){const copy=original.cloneNode(true);copy.value=original.value;row.append(copy);}
  }
  window.vatV165ApplyClinicalDefaults?.(row);""")
+q=replace_once(q," window.vatV165ApplyClinicalDefaults?.(row);", """ window.vatV165ApplyClinicalDefaults?.(row);
+ if(!history&&window.VATBetaTiming.fam(item.dataset.vaccine)==='covid'){
+  if(site)row.querySelector('.m65-site').value=site;
+  if(route)row.querySelector('.m65-route').value=route;
+ }""")
 quick.write_text(q,"utf-8")
 # Opening requires a reason if any eligible vial of the same biological exists.
 vpath=OUT/"js/modules/module-38-vat-v19304g-open-vials.js"
@@ -205,7 +220,7 @@ st=replace_once(st,"esc(x.reason||x.action||'Sugerida para valoración hoy')","e
 st=replace_once(st,'  <div class="vat-v166-sub"><div class="vat-v166-grid">','  <div class="vat-v166-sub">${x.minimumReason?`<details class="vat-beta-minimum"><summary>Fecha mínima: ${esc(x.minimumDate||"—")}</summary><small>${esc(x.minimumReason)}</small></details>`:""}<div class="vat-v166-grid">')
 suggest.write_text(st,"utf-8")
 shutil.copyfile(Path("beta/clinical-ui.js"),OUT/"beta-clinical-ui.js")
-html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=10"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=11"></script></body>')
 from patch_winter import apply as apply_winter
 html=apply_winter(OUT,html,replace_once)
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")

@@ -57,11 +57,16 @@ def apply(out,html,replace):
       ("inventoryUnitsConsumed:plan.result.units||1,vialId:", "productCode:plan.result.covidInfo?.productCode||lot?.productCode||'',inventoryUnitMl:lot?.doseUnitMl||null,inventoryUnitsConsumed:plan.result.units||1,vialId:"),
     ])
     edit("js/modules/module-02-vat-v165-script.js",[
-      ("else if(f==='covid'){route='Intramuscular';site='Región deltoidea izquierda';volume='Según producto disponible'}","else if(f==='covid'){route='Intramuscular';site=m!=null&&m<18?'Muslo anterolateral izquierdo':'Región deltoidea izquierda';const info=window.VATWinterProducts?.dose(lot,p,date);volume=info?.allowed?info.label:'Verificar presentación COVID y edad'}"),
+      ("else if(f==='covid'){route='Intramuscular';site='Región deltoidea izquierda';volume='Según producto disponible'}","else if(f==='covid'){route='Intramuscular';site=m!=null&&m<19?'Muslo anterolateral izquierdo':'Región deltoidea izquierda';const info=window.VATWinterProducts?.dose(lot,p,date);volume=info?.allowed?info.label:'Verificar presentación COVID y edad'}"),
     ])
     edit("js/modules/module-54-vat-v193148-clinical-inventory-fixes.js",[
       ("&&Number(x.qty)>0&&(!x.expiry||x.expiry>=day)", "&&Number(x.qty)>0&&(!x.expiry||x.expiry>=day)&&(wanted!=='covid-19'||!!window.VATWinterProducts?.product(x))"),
     ])
+    for filename in ("module-04-vat-v170-script.js","module-04-vat-v19291-clinical-strip.js"):
+        edit("js/modules/"+filename,[
+          (" if(/rotavirus|sabin|opv|poliomielitis oral/.test(n))return{site:", """ if(/covid/.test(n))return{site:months<19?'Muslo anterolateral izquierdo':'Región deltoidea izquierda',route:'Intramuscular',why:'Moderna en muslo izquierdo hasta los 18 meses y deltoides izquierdo desde los 19 meses. Para Pfizer selecciona el deltoides del brazo de menor uso.'};
+ if(/rotavirus|sabin|opv|poliomielitis oral/.test(n))return{site:"""),
+        ])
     # Isolated local preview must not await a disabled cloud client before navigation.
     edit("js/modules/module-97-vat-v2344-global-clinical-hydration.js",[
       ("async function hydrate(id,options={}){","async function hydrate(id,options={}){if(window.VATCloud?.configured?.()===false)return {ok:false,skipped:true,reason:'beta_local'};"),
@@ -70,4 +75,4 @@ def apply(out,html,replace):
       ("if(id==='vaccination'&&navigator.onLine){refreshColdChainAuthoritative(true)", "if(id==='vaccination'&&navigator.onLine&&window.VATCloud?.configured?.()!==false){refreshColdChainAuthoritative(true)"),
     ])
     shutil.copyfile(Path("beta/winter-products.js"),out/"beta-winter-products.js")
-    return replace(html,'<script src="beta-clinical-timing.js?v=2"></script>','<script src="beta-winter-products.js?v=1"></script><script src="beta-clinical-timing.js?v=2"></script>')
+    return replace(html,'<script src="beta-clinical-timing.js?v=2"></script>','<script src="beta-winter-products.js?v=1"></script><script src="beta-clinical-timing.js?v=3"></script>')
