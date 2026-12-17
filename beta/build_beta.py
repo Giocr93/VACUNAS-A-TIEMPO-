@@ -174,6 +174,8 @@ v=replace_once(v,"if(f==='dpt'||f==='td')return {hours:672,label:'Hasta 28 días
 v=replace_once(v,"o.querySelector('#vialManual').style.display=p.hours==null?'block':'none';","""o.querySelector('#vialManual').style.display=p.hours==null?'block':'none';f.manual.required=p.hours==null;if(p.hours!=null)f.manual.value='';previewEnd();""")
 v=replace_once(v,"f.inventoryId.onchange=sync;","""function previewEnd(){const x=inv(f.inventoryId.value),p=policy(x),box=o.querySelector('#vialPolicy');box.querySelector('#vatAutoUseBy')?.remove();if(p.hours==null||!f.openedAt.value)return;const end=effectiveEnd({openedAt:f.openedAt.value,policyHours:p.hours},x);if(end&&Number.isFinite(end.getTime())){const line=document.createElement('div');line.id='vatAutoUseBy';line.textContent='Utilizar hasta (automático): '+end.toLocaleString('es-MX');box.append(line);}}f.openedAt.addEventListener('input',previewEnd);f.openedAt.addEventListener('change',previewEnd);f.inventoryId.onchange=sync;""")
 v=replace_once(v,"manualUseBy:f.manual.value?new Date(f.manual.value).toISOString():''","manualUseBy:p.hours==null&&f.manual.value?new Date(f.manual.value).toISOString():''")
+# Demo influenza lot has a legacy manual policy; normalize only that known synthetic presentation.
+v=replace_once(v,"custom=x&&x.multidosePolicy;","custom=x&&x.multidosePolicy;if(x&&/^DEMO-FLU-/.test(String(x.lot))&&/influenza/.test(norm(x.vaccine))&&Number(x.dosesPerVial)>1&&!['4h','6h'].includes(custom))return {hours:672,label:'28 días · presentación DEMO'};")
 vpath.write_text(v,"utf-8")
 # The later safety gate owns validation and consumption; prevent the obsolete module-39
 # delayed save wrapper from overriding it or consuming an additional dose.
@@ -203,7 +205,7 @@ st=replace_once(st,"esc(x.reason||x.action||'Sugerida para valoración hoy')","e
 st=replace_once(st,'  <div class="vat-v166-sub"><div class="vat-v166-grid">','  <div class="vat-v166-sub">${x.minimumReason?`<details class="vat-beta-minimum"><summary>Fecha mínima: ${esc(x.minimumDate||"—")}</summary><small>${esc(x.minimumReason)}</small></details>`:""}<div class="vat-v166-grid">')
 suggest.write_text(st,"utf-8")
 shutil.copyfile(Path("beta/clinical-ui.js"),OUT/"beta-clinical-ui.js")
-html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=7"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=8"></script></body>')
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
