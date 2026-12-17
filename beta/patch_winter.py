@@ -66,5 +66,8 @@ def apply(out,html,replace):
     edit("js/modules/module-97-vat-v2344-global-clinical-hydration.js",[
       ("async function hydrate(id,options={}){","async function hydrate(id,options={}){if(window.VATCloud?.configured?.()===false)return {ok:false,skipped:true,reason:'beta_local'};"),
     ])
+    edit("js/modules/module-98-vat-v2347-consolidated-stability.js",[
+      ("if(id==='vaccination'&&navigator.onLine){refreshColdChainAuthoritative(true)", "if(id==='vaccination'&&navigator.onLine&&window.VATCloud?.configured?.()!==false){refreshColdChainAuthoritative(true)"),
+    ])
     shutil.copyfile(Path("beta/winter-products.js"),out/"beta-winter-products.js")
     return replace(html,'<script src="beta-clinical-timing.js?v=2"></script>','<script src="beta-winter-products.js?v=1"></script><script src="beta-clinical-timing.js?v=2"></script>')
