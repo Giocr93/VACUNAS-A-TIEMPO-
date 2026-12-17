@@ -12,11 +12,15 @@ const dateOf=r=>r.querySelector(".m65-date,.v166-date")?.value||today();
 const eligible=l=>l&&l.active!==false&&Number(l.qty)>0&&str(l.expiry)>=today();
 const invalidate=()=>window.vatV180Invalidate?.();
 function refreshPatient(){
- const p=patient(),sel=document.getElementById("vatV165Patient");let el=document.getElementById("vatBetaPatientFloat");
- if(!sel||!p){el?.remove();return}
- if(!el){el=node("aside");el.id="vatBetaPatientFloat";el.style.cssText="position:fixed;top:32px;right:8px;z-index:9999;max-width:min(92vw,440px);background:#fff;color:#17324d;border:2px solid #1784a6;border-radius:10px;box-shadow:0 3px 12px #0003;padding:8px 12px;font:14px system-ui;";document.body.append(el);}
- let age="Edad no disponible";if(p.birth){const b=new Date(p.birth+"T12:00:00"),d=new Date();if(!isNaN(b)&&b<=d){let m=(d.getFullYear()-b.getFullYear())*12+d.getMonth()-b.getMonth();if(d.getDate()<b.getDate())m--;age=m>=12?Math.floor(m/12)+" años "+m%12+" meses":m+" meses";if(m===0)age=Math.max(0,Math.floor((d-b)/86400000))+" días (aprox.)"}}
- const label=[p.name,p.pat||p.lastName,p.mat||p.secondLastName].filter(Boolean).join(" ")+" · "+age+" · Nac. "+(p.birth||"sin fecha");if(el.textContent!==label)el.textContent=label;
+ const p=patient(),view=document.getElementById("view");let el=document.getElementById("vatBetaPatientFloat");
+ if(!p||!view||!document.getElementById("vatV165Patient")){el?.remove();return}
+ if(typeof window.vatV170PatientStrip!=="function")return;
+ const signature=JSON.stringify([p,today()]);
+ if(el&&el.parentElement===view&&el.dataset.signature===signature)return;
+ const holder=document.createElement("div");holder.innerHTML=window.vatV170PatientStrip(p);
+ const strip=holder.firstElementChild;if(!strip)return;
+ strip.id="vatBetaPatientFloat";strip.dataset.signature=signature;strip.style.position="sticky";strip.style.top="28px";strip.style.zIndex="80";
+ el?.remove();view.prepend(strip);
 }
 function validVials(l,d){try{return (vapi()?.availableVials(l,d)||[]).filter(v=>new Date(v.openedAt)<=new Date()&&vapi().state(v).end&&new Date()<vapi().state(v).end)}catch(_){return[]}}
 function rowUI(r){
@@ -39,6 +43,11 @@ function rowUI(r){
  const others=all.filter(o=>str(o.x.id)!==str(l.id));if(others.length){const label=node("div","Hay frascos vigentes de este biológico en otros lotes:");box.append(label);for(const o of others){const b=node("button","Usar "+o.x.lot+" · "+(o.v.physicalCode||o.v.id));b.type="button";b.className="btn secondary";b.onclick=()=>{const s=lotSelect(r);if(![...s.options].some(x=>x.value===str(o.x.id))){alert("Este lote no está disponible para la captura. Revisa inventario.");return}s.value=str(o.x.id);r.dataset.vatBetaVial=str(o.v.id);s.dispatchEvent(new Event("change",{bubbles:true}));invalidate();box.dataset.sig="";rowUI(r);};box.append(b)}}
  if(eligible(l)){const b=node("button",list.length||others.length?"Abrir otro frasco (justificar)":"Abrir frasco");b.type="button";b.className="btn";b.style.cssText="background:#f4b400;color:#2e2100;font-weight:700;margin:5px";b.onclick=()=>{vapi()?.open(l.id);invalidate()};box.append(b)}
 }
+
+// Show only the details of selected vaccines; retain the actual form inputs and all validation.
+const compactStyle=document.createElement("style");
+compactStyle.textContent="@media(max-width:760px){.vat-v166-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}.vat-v166-grid input,.vat-v166-grid select{min-width:0;max-width:100%;width:100%;box-sizing:border-box;font-size:16px}.vat-v166-stock,.vat-v166-manual,.vat-v170-site-note{grid-column:1/-1}.vat-v166-item{padding:8px!important}} .vat-v166-item:not(.selected)>.vat-beta-vial-tools,.vat-v166-item:not(.selected)>.vat-beta-weight-label{display:none!important} .vat-v166-item .vat-v170-site-note{font-size:.85rem}";
+document.head.append(compactStyle);
 function tick(){try{refreshPatient();document.querySelectorAll(".vat-v166-item,#vatV165Rows .vat-v165-row").forEach(rowUI)}catch(e){console.warn("BETA: herramientas de captura",e)}}
 document.addEventListener("change",()=>setTimeout(tick,10));document.addEventListener("DOMContentLoaded",tick);setInterval(tick,700);
 window.vatBetaWarningDialog=function(items,blocking=false){return new Promise(resolve=>{if(document.getElementById('vatBetaClinicalDialog')){resolve(false);return;}
