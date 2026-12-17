@@ -28,9 +28,22 @@ function rowUI(r){
  const isCurrent=current(r),f=api()?.family(vaccine(r)),select=lotSelect(r);
  // Only propose a compatible lot already offered by the existing capture engine.
  // Do not replace a manually selected lot or choose between multiple physical vials.
+ if(isCurrent&&select&&f&&window.VATRapid?.active()){
+  const options=[...select.options].filter(o=>o.value),on=options.filter(o=>{const l=D().inventory?.find(x=>str(x.id)===o.value);return l&&eligible(l)&&validVials(l,dateOf(r)).length});
+  const sig=JSON.stringify([options.map(o=>o.value).sort(),on.map(o=>o.value).sort()]);
+  if(select.dataset.vatUseOrder!==sig){select.dataset.vatUseOrder=sig;const value=select.value;const available=node("optgroup");available.label="Frascos abiertos vigentes";const other=node("optgroup");other.label="Otros lotes disponibles";for(const o of options)(on.includes(o)?available:other).append(o);select.querySelectorAll("optgroup").forEach(g=>g.remove());if(available.children.length)select.append(available);if(other.children.length)select.append(other);select.value=value;}
+ }
  if(isCurrent&&select&&!select.value&&f&&dateOf(r)===today()&&(!r.querySelector(".v166-check")||r.querySelector(".v166-check").checked)){
   const candidates=(D().inventory||[]).filter(x=>eligible(x)&&api()?.family(x.vaccine)===f&&api()?.vialRequired(vaccine(r),x)&&[...select.options].some(o=>o.value===str(x.id))).flatMap(x=>validVials(x,dateOf(r)).map(v=>({x,v})));
-  if(candidates.length===1){select.value=str(candidates[0].x.id);r.dataset.vatBetaVial=str(candidates[0].v.id);select.dispatchEvent(new Event("change",{bubbles:true}));invalidate();}
+  let chosen=candidates.length===1?candidates[0]:null;
+  if(!chosen&&window.VATRapid?.active()){
+   const u=window.getCurrentUser?.()||window.currentUser||{},uid=str(u.id||u.userId||""),name=norm(u.name||u.fullName||"");
+   const recent=(D().vaccinations||[]).filter(v=>v.recordType==="current"&&v.date===today()&&api()?.family(v.vaccine)===f&&((uid&&str(v.vaccinatorId||v.appliedById)===uid)||(name&&norm(v.vaccinator)===name))).slice().sort((a,b)=>str(b.createdAt).localeCompare(str(a.createdAt)));
+   if(recent.length){const matches=candidates.filter(c=>c.x.lot===recent[0].lot&&c.x.productCode===(recent[0].clinicalSafety?.productCode||c.x.productCode));
+    if(matches.length===1)chosen=matches[0];
+   }
+  }
+  if(chosen){select.value=str(chosen.x.id);r.dataset.vatBetaVial=str(chosen.v.id);select.dispatchEvent(new Event("change",{bubbles:true}));invalidate();}
  }
  const l=lotOf(r);
  const t=window.VATBetaTiming,p=patient(),d=dateOf(r),f2=t?.fam(vaccine(r)),dose=r.dataset.dose||r.querySelector(".m65-dose")?.value||"";

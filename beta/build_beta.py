@@ -222,9 +222,57 @@ st=replace_once(st,"esc(x.reason||x.action||'Sugerida para valoración hoy')","e
 st=replace_once(st,'  <div class="vat-v166-sub"><div class="vat-v166-grid">','  <div class="vat-v166-sub">${x.minimumReason?`<details class="vat-beta-minimum"><summary>Fecha mínima: ${esc(x.minimumDate||"—")}</summary><small>${esc(x.minimumReason)}</small></details>`:""}<div class="vat-v166-grid">')
 suggest.write_text(st,"utf-8")
 shutil.copyfile(Path("beta/clinical-ui.js"),OUT/"beta-clinical-ui.js")
-html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=12"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=13"></script></body>')
 from patch_winter import apply as apply_winter
 html=apply_winter(OUT,html,replace_once)
+# Rapid capture and daily print pagination on the isolated BETA only.
+shutil.copyfile(Path("beta/rapid-capture.js"),OUT/"beta-rapid-capture.js")
+html=replace_once(html,"</body>",'<script src="beta-rapid-capture.js?v=1"></script></body>')
+g=gate_path.read_text("utf-8")
+g=replace_once(g," const rows=typeof window.vatV165Collect", """ if(window.VATRapid?.active()&&!window.VATRapid.confirmed()){msg.textContent='Confirma la revisión y las dosis efectivamente aplicadas en Atención rápida.';return}
+ const rows=typeof window.vatV165Collect""")
+
+g=replace_once(g,"if(typeof window.patientRecord==='function')window.patientRecord(p.id)","if(window.VATRapid?.afterSave(created))return;if(typeof window.patientRecord==='function')window.patientRecord(p.id)")
+gate_path.write_text(g,"utf-8")
+report=OUT/"js/modules/module-61-vat-v193155-official-formats-final.js"
+r=report.read_text("utf-8")
+r=replace_once(r,"function appliedHere(v){const s=", "function appliedHere(v){if(v.recordType==='history'||v.deleted||v._deleted||v.clinicalSafety?.status==='REVIEW_REQUIRED')return false;const s=")
+r=replace_once(r,"String(v.sex", "String(v.sex") if False else r
+r=replace_once(r,"   s+=directText(group,c('curp','B')", "   s+=directText(group,c('coverage','M'),row,p.healthCoverageCode||'',patientColor,10);\n   s+=directText(group,c('curp','B')")
+r=replace_once(r,"   s+=directText(group,c('curp','C')", "   s+=directText(group,c('coverage','N'),row,p.healthCoverageCode||'',patientColor,10);\n   s+=directText(group,c('curp','C')")
+start=r.index(" rows.slice(0,MAX[group])")
+end=r.index("\n}",start)
+r=r[:start]+""" const pages=[];
+ for(let offset=0;offset<Math.max(1,rows.length);offset+=MAX[group]){
+  svg='';rows.slice(offset,offset+MAX[group]).forEach((it,i)=>svg+=patientSvg(group,it,rowStart+i*rowStride));
+  pages.push(svgSheet(ASSET[group][0],w,h,svg,`vat55-${group}`,CROP[group][0]));
+ }
+ return '<div class="vat55-pages">'+pages.join('')+'</div>';"""+r[end:]
+# Verify patient address columns against the bundled workbook headers.
+r=replace_once(r,"c('street','V'),row,p.addressStreet","c('street','T'),row,p.addressStreet")
+r=replace_once(r,"c('ext','W'),row,p.addressExt","c('ext','V'),row,p.addressExt")
+r=replace_once(r,"c('street','W'),row,p.addressStreet","c('street','U'),row,p.addressStreet")
+r=replace_once(r,"c('ext','X'),row,p.addressExt","c('ext','W'),row,p.addressExt")
+r=replace_once(r,"c('neighborhood','S'),row+Number(ds.offsets?.neighborhood||1),p.addressNeighborhood","c('neighborhood','W'),row,p.addressNeighborhood")
+r=replace_once(r,"c('neighborhood','T'),row+Number(ds.offsets?.neighborhood||1),p.addressNeighborhood","c('neighborhood','X'),row,p.addressNeighborhood")
+# Daily reconciliation: surface omissions instead of silently treating every report as complete.
+r=replace_once(r,"function render(key){", """function dailyAudit(d=dateSel()){
+ const rows=appRows(d,true),issues=[],seen=new Set();
+ for(const v of rows){const p=pFor(v);
+  if(!p||age(p,d).y<0){issues.push({id:v.id,reason:'Expediente o edad faltante'});continue}
+  const group=groupFor(p,d),V=vaccine(v.vaccine),D=dose(v.dose),cols=designCfg(group)?.vaccines?.[V+'|'+D]||VC[group][V+'|'+D]||VC[group][V+'|'+(D==='U'?'1':'U')];
+  if(!cols)issues.push({id:v.id,reason:'Dosis sin columna de Anexo '+group.toUpperCase()+': '+v.vaccine+' '+v.dose});
+  else{const key=[p.id,group,cols.join(',')].join('|');if(seen.has(key))issues.push({id:v.id,reason:'Dos aplicaciones comparten columna de Anexo '+group.toUpperCase()});seen.add(key)}
+  if(!target06(v,p,d))issues.push({id:v.id,reason:'Dosis sin ubicación en 06-P: '+v.vaccine});
+  if(!p.healthCoverageCode)issues.push({id:v.id,reason:'Derechohabiencia sin código'});
+ }
+ return {count:rows.length,issues};
+}
+window.VATDailyAudit=dailyAudit;
+function render(key){""")
+r=replace_once(r,"document.querySelectorAll('.vat55-tabs button').forEach", """if(['1a','1b','1c','06p'].includes(key)){const audit=dailyAudit();const banner=document.createElement('div');banner.className='notice no-print';banner.textContent='Conciliación preliminar del RDA: '+audit.count+' aplicaciones actuales · '+audit.issues.length+' observaciones. '+(audit.issues.length?[...new Set(audit.issues.map(x=>x.reason))].join(' · '):'Sin omisiones detectadas por el control de cobertura. Verifica clasificación y vista previa.');el.prepend(banner);}
+ document.querySelectorAll('.vat55-tabs button').forEach""")
+report.write_text(r,"utf-8")
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
