@@ -91,6 +91,71 @@ match=re.search(r'<script\b[^>]*\bsrc=["\x27](?:\./)?js/modules/module-01\.js(?:
 if not match: raise SystemExit("BETA: no se encontró módulo principal")
 if "js/core/unit-context.js" not in html[:match.start()]: raise SystemExit("BETA: falta contexto de unidad previo")
 html=html[:match.start()]+'<script src="beta-demo-data.js?v=1"></script>'+html[match.start():]
+
+# BETA 02: clinical and census fixes. Exact anchors prevent silent partial builds.
+gate_path=OUT/GATE
+g=gate_path.read_text("utf-8")
+g=replace_once(g,"try{return api.availableVials(lot,date)||[]}catch(_e){}", """try{return (api.availableVials(lot,date)||[]).filter(v=>{const end=api.state(v).end,opened=new Date(v.openedAt);return Number.isFinite(opened.getTime())&&opened<=new Date()&&end&&new Date()<end})}catch(_e){return []}""")
+g=replace_once(g," if(!row.date)errors.push", """ if(f==='bcg'){
+  const m=ageMonths(patient,row.date),raw=row.row?.querySelector('.vat-beta-bcg-weight')?.value||'',weight=Number(raw);
+  if(raw&&(!Number.isFinite(weight)||weight<2000))errors.push({code:'BCG_WEIGHT_LOW',message:'BCG: posponer hasta alcanzar un peso actual de al menos 2,000 g.'});
+  else if(m!=null&&m<12&&!raw)errors.push({code:'BCG_WEIGHT_REQUIRED',message:'BCG: registra el peso actual medido en gramos antes de aplicar a un lactante (mínimo 2,000 g).'});
+ }
+ if(!row.date)errors.push""")
+g=replace_once(g,"if(!vials.length)errors.push({code:'OPEN_VIAL_REQUIRED',message:", """if(!vials.length){
+   const expired=(window.data?.openVials||[]).filter(v=>String(v.inventoryId)===String(lot.id)&&v.status==='open'&&window.VATOpenVials?.state(v)?.needsDisposal);
+   if(expired.length)errors.push({code:'VIAL_EXPIRED',message:row.vaccine+' · lote '+lot.lot+': frasco vencido por tiempo de apertura. No utilizar. Selecciona un frasco vigente y registra el desecho conforme al procedimiento.'});
+   else errors.push({code:'OPEN_VIAL_REQUIRED',message:""")
+g=replace_once(g,"debes abrir un frasco vigente con volumen suficiente para esta dosis.\u0060});","debes abrir un frasco vigente con volumen suficiente para esta dosis.\u0060});}")
+g=replace_once(g,"function saveAtomic(){","async function saveAtomic(){")
+g=replace_once(g,"const cautions=plans.flatMap(x=>x.result.warnings||[]);if(cautions.length){const text=cautions.map(x=>'• '+x.message).join('\\n');if(!confirm('⚠️ ADVERTENCIAS CLÍNICAS\\n\\n'+text+'\\n\\nLas advertencias no bloquean porque los mínimos configurados se cumplen. ¿Continuar con la revisión?'))return}","const cautions=plans.flatMap(x=>(x.result.warnings||[]).map(w=>({...w,rowIndex:x.row.index})));if(cautions.length){if(!await window.vatBetaWarningDialog(cautions))return}")
+g=replace_once(g,"const recheck=plans.flatMap(x=>gate({patient:p,row:x.row,lot:x.lot,batch:rows}).errors);","for(const plan of plans)plan.result=gate({patient:p,row:plan.row,lot:plan.lot,batch:rows});const recheck=plans.flatMap(x=>x.result.errors);")
+g=replace_once(g,"screening:{reviewed:true,alerts:[]}","screening:{reviewed:true,alerts:plan.result.warnings.map(w=>({code:w.code,message:w.message})),bcgWeightGrams:Number(x.row?.querySelector('.vat-beta-bcg-weight')?.value)||null}")
+gate_path.write_text(g,"utf-8")
+# Educational review uses the identical gate for every row, including histories.
+edu=OUT/"js/modules/module-06-vat-v180-script.js"
+e=edu.read_text("utf-8")
+e=replace_once(e," if(items.length&&!f.some", """ if(p&&window.VATClinicalSafety?.gate)items.forEach(x=>{
+  const lot=x.mode==='current'?(data.inventory||[]).find(z=>String(z.id)===String(x.lotId)):null;
+  const result=window.VATClinicalSafety.gate({patient:p,row:x,lot,batch:items});
+  for(const [level,findings] of [['critical',result.errors],['review',result.warnings]])for(const issue of findings||[]){
+   f.push(vatV180Finding(level,'Fila '+x.index+': '+x.vaccine,issue.message,level==='critical'?'La aplicación no puede guardarse en estas condiciones.':'El registro requiere revisión expresa.','Verifica el lineamiento vigente y la ficha técnica del biológico.','Corrige el dato o selecciona un frasco vigente antes de guardar.'));
+  }
+ });
+ if(items.length&&!f.some""")
+e=replace_once(e,"s:x.site,e:x.expiry","s:x.site,e:x.expiry,vial:x.row?.querySelector('.vat-safety-vial')?.value||'',weight:x.row?.querySelector('.vat-beta-bcg-weight')?.value||''")
+edu.write_text(e,"utf-8")
+# Propagate visible quick-capture fields into its hidden safety row.
+quick=OUT/"js/modules/module-95-vat-v2340-unified-clinical-capture.js"
+q=quick.read_text("utf-8")
+q=replace_once(q," if(history){\n   const origin=row.querySelector('.m65-origin');", """ const w=item.querySelector('.vat-beta-bcg-weight');if(w){const copy=w.cloneNode();copy.value=w.value;row.append(copy);}
+ const vial=item.querySelector('.vat-safety-vial');if(vial){row.querySelectorAll('.vat-safety-vial').forEach(x=>x.remove());const copy=vial.cloneNode(true);copy.value=vial.value;row.append(copy);}
+ if(history){
+   const origin=row.querySelector('.m65-origin');""")
+quick.write_text(q,"utf-8")
+# Opening requires a reason if any eligible vial of the same biological exists.
+vpath=OUT/"js/modules/module-38-vat-v19304g-open-vials.js"
+v=vpath.read_text("utf-8")
+v=replace_once(v,"function open(preselect){", """function sameBiologicalOpen(x){const f=z=>window.VATClinicalSafety?.family(z.vaccine)||family(z.family||z.vaccine);return (data.inventory||[]).filter(z=>f(z)===f(x)&&z.active!==false).flatMap(z=>availableVials(z,localDate()).filter(w=>{const end=effectiveEnd(w,z),start=new Date(w.openedAt);return end&&new Date()<end&&start<=new Date()}).map(w=>({lot:z.lot,vial:w.physicalCode||w.id})))}
+function open(preselect){""")
+v=replace_once(v,'<div id="vialPolicy" class="notice"></div>','<div id="vialPolicy" class="notice"></div><div id="vatSecondVial" style="display:none" class="notice"><p id="vatSecondVialList"></p><label>Motivo de apertura adicional<select name="secondReason"><option value="">Selecciona un motivo</option><option>Demanda simultánea / varios vacunadores</option><option>Brigada o lugar de uso distinto</option><option>Presentación o dosis diferente requerida</option><option>Otro motivo justificado</option></select></label><label>Detalle de la justificación<input name="secondDetail" placeholder="Describe el motivo"></label><small>Si puedes utilizar un frasco vigente, cancela y selecciona su lote en la captura.</small></div>')
+v=replace_once(v,"f.initial.value=Number(x&&x.dosesPerVial||1);", """const existing=sameBiologicalOpen(x);o.querySelector('#vatSecondVial').style.display=existing.length?'block':'none';o.querySelector('#vatSecondVialList').textContent='Hay frascos vigentes de este biológico: '+existing.map(a=>a.lot+' / '+a.vial).join(', ');f.secondReason.required=existing.length>0;f.secondReason.value='';f.secondDetail.value='';f.initial.value=Number(x&&x.dosesPerVial||1);""")
+v=replace_once(v,"if(!x)return;if(family(x.family||x.vaccine)==='bcg'", """if(!x)return;const existing=sameBiologicalOpen(x);if(existing.length&&(!f.secondReason.value||!String(f.secondDetail.value||'').trim())){msg.textContent='Selecciona el motivo y detalla por qué necesitas abrir otro frasco vigente.';return}if(family(x.family||x.vaccine)==='bcg'""")
+v=replace_once(v,"data.openVials.push(v);data.openVialAudit.push({","v.additionalOpeningReason=existing.length?f.secondReason.value:'';v.additionalOpeningDetail=existing.length?f.secondDetail.value.trim():'';data.openVials.push(v);data.openVialAudit.push({additionalOpeningReason:v.additionalOpeningReason,additionalOpeningDetail:v.additionalOpeningDetail,")
+vpath.write_text(v,"utf-8")
+# Census: a separate row for unlinked patients and global deduplicated totals.
+cpath=OUT/"js/modules/module-66-vat-v193164-territorial-census.js"
+c=cpath.read_text("utf-8")
+c=replace_once(c," const rows=census.areas.map(a=>{const ps=areaPatientIds(a).map(patient).filter(Boolean),", """ const active=new Map((window.data?.patients||[]).filter(p=>p&&p.active!==false&&!p.deleted&&!p._deleted).map(p=>[String(p.id),p])),seen=new Set();
+ const rows=census.areas.map(a=>{const ps=areaPatientIds(a).filter(id=>active.has(String(id))&&!seen.has(String(id))).map(id=>{seen.add(String(id));return active.get(String(id))}),""")
+c=replace_once(c," const total=rows.reduce", """ const linked=seen.size,unlinked=[...active.entries()].filter(([id])=>!seen.has(id)).map(([,p])=>p);
+ const pending={a:{ageb:'Sin sectorizar',sector:'—',locality:'Sin vivienda vinculada'},blocks:0,homes:0,total:unlinked.length,under1:0,one4:0,five9:0,ten19:0,twenty59:0,sixty:0,unknown:0,up:0,follow:0};unlinked.forEach(p=>{pending[ageBand(p)]++;const e=clinicalEvaluation(p);if(e){if(Number(e?.counts?.due||0)===0&&Number(e?.counts?.outOfTime||0)===0)pending.up++;else pending.follow++;}});if(unlinked.length)rows.push(pending);
+ const total=rows.reduce""")
+c=replace_once(c,"\${total.total||0} personas censadas","\${total.total||0} registrados · \${linked} vinculados · \${unlinked.length} sin sectorizar")
+c=replace_once(c,"La población no vinculada a una vivienda todavía no forma parte de esta tabla.","La fila Sin sectorizar incluye pacientes sin vivienda vinculada; no se les asigna una AGEB ficticia.")
+cpath.write_text(c,"utf-8")
+shutil.copyfile(Path("beta/clinical-ui.js"),OUT/"beta-clinical-ui.js")
+html=replace_once(html,"</body>",'<script src="beta-clinical-ui.js?v=2"></script></body>')
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
