@@ -169,6 +169,11 @@ v=replace_once(v,'<div id="vialPolicy" class="notice"></div>','<div id="vialPoli
 v=replace_once(v,"f.initial.value=Number(x&&x.dosesPerVial||1);", """const existing=sameBiologicalOpen(x);o.querySelector('#vatSecondVial').style.display=existing.length?'block':'none';o.querySelector('#vatSecondVialList').textContent='Hay frascos vigentes de este biológico: '+existing.map(a=>a.lot+' / '+a.vial).join(', ');f.secondReason.required=existing.length>0;f.secondReason.value='';f.secondDetail.value='';f.initial.value=Number(x&&x.dosesPerVial||1);""")
 v=replace_once(v,"if(!x)return;if(family(x.family||x.vaccine)==='bcg'", """if(!x)return;const existing=sameBiologicalOpen(x);if(existing.length&&(!f.secondReason.value||!String(f.secondDetail.value||'').trim())){msg.textContent='Selecciona el motivo y detalla por qué necesitas abrir otro frasco vigente.';return}if(family(x.family||x.vaccine)==='bcg'""")
 v=replace_once(v,"data.openVials.push(v);data.openVialAudit.push({","v.additionalOpeningReason=existing.length?f.secondReason.value:'';v.additionalOpeningDetail=existing.length?f.secondDetail.value.trim():'';data.openVials.push(v);data.openVialAudit.push({additionalOpeningReason:v.additionalOpeningReason,additionalOpeningDetail:v.additionalOpeningDetail,")
+# Influenza multidose: default to the 28-day policy; preserve explicit product-specific overrides.
+v=replace_once(v,"if(f==='dpt'||f==='td')return {hours:672,label:'Hasta 28 días'};","if((f==='influenza'||/influenza/.test(norm(x?.vaccine)))&&Number(x?.dosesPerVial||1)>1)return {hours:672,label:'Hasta 28 días · sujeto a ficha técnica'};if(f==='dpt'||f==='td')return {hours:672,label:'Hasta 28 días'};")
+v=replace_once(v,"o.querySelector('#vialManual').style.display=p.hours==null?'block':'none';","""o.querySelector('#vialManual').style.display=p.hours==null?'block':'none';f.manual.required=p.hours==null;if(p.hours!=null)f.manual.value='';previewEnd();""")
+v=replace_once(v,"f.inventoryId.onchange=sync;","""function previewEnd(){const x=inv(f.inventoryId.value),p=policy(x),box=o.querySelector('#vialPolicy');box.querySelector('#vatAutoUseBy')?.remove();if(p.hours==null||!f.openedAt.value)return;const end=effectiveEnd({openedAt:f.openedAt.value,policyHours:p.hours},x);if(end&&Number.isFinite(end.getTime())){const line=document.createElement('div');line.id='vatAutoUseBy';line.textContent='Utilizar hasta (automático): '+end.toLocaleString('es-MX');box.append(line);}}f.openedAt.addEventListener('input',previewEnd);f.openedAt.addEventListener('change',previewEnd);f.inventoryId.onchange=sync;""")
+v=replace_once(v,"manualUseBy:f.manual.value?new Date(f.manual.value).toISOString():''","manualUseBy:p.hours==null&&f.manual.value?new Date(f.manual.value).toISOString():''")
 vpath.write_text(v,"utf-8")
 # The later safety gate owns validation and consumption; prevent the obsolete module-39
 # delayed save wrapper from overriding it or consuming an additional dose.
@@ -198,7 +203,7 @@ st=replace_once(st,"esc(x.reason||x.action||'Sugerida para valoración hoy')","e
 st=replace_once(st,'  <div class="vat-v166-sub"><div class="vat-v166-grid">','  <div class="vat-v166-sub">${x.minimumReason?`<details class="vat-beta-minimum"><summary>Fecha mínima: ${esc(x.minimumDate||"—")}</summary><small>${esc(x.minimumReason)}</small></details>`:""}<div class="vat-v166-grid">')
 suggest.write_text(st,"utf-8")
 shutil.copyfile(Path("beta/clinical-ui.js"),OUT/"beta-clinical-ui.js")
-html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=6"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-clinical-timing.js?v=2"></script><script src="beta-clinical-ui.js?v=7"></script></body>')
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
