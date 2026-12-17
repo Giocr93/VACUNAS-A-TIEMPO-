@@ -66,7 +66,36 @@ function rowUI(r){
 const compactStyle=document.createElement("style");
 compactStyle.textContent="@media(max-width:760px){.vat-v166-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}.vat-v166-grid input,.vat-v166-grid select{min-width:0;max-width:100%;width:100%;box-sizing:border-box;font-size:16px}.vat-v166-stock,.vat-v166-manual,.vat-v170-site-note{grid-column:1/-1}.vat-v166-item{padding:8px!important}} .vat-v166-item:not(.selected)>.vat-beta-vial-tools,.vat-v166-item:not(.selected)>.vat-beta-weight-label{display:none!important} .vat-v166-item .vat-v170-site-note{font-size:.85rem}";
 document.head.append(compactStyle);
-function tick(){try{refreshPatient();document.querySelectorAll(".vat-v166-item,#vatV165Rows .vat-v165-row").forEach(rowUI)}catch(e){console.warn("BETA: herramientas de captura",e)}}
+function selectedQuick(){return [...document.querySelectorAll("#view .vat-v166-item .v166-check:checked")].map(c=>c.closest(".vat-v166-item"));}
+function goToCapture(item){
+ const target=item.querySelector(".v166-lot")||item;
+ window.__vatIntentionalScrollUntil=Date.now()+1800;
+ item.scrollIntoView({behavior:"smooth",block:"center"});
+ if(target!==item){try{target.focus({preventScroll:true})}catch(_){}}
+}
+function updateQuickFlow(){
+ const panel=document.querySelector("#view .vat-v166-panel");
+ let bar=document.getElementById("vatBetaQuickFloat");
+ if(!panel||!document.getElementById("vatV165Patient")?.value||document.getElementById("app")?.classList.contains("hidden")){bar?.remove();return}
+ for(const item of panel.querySelectorAll(".vat-v166-item")){
+  const title=item.querySelector(".vat-v166-title"),check=item.querySelector(".v166-check");if(!title||!check)continue;
+  let btn=title.querySelector(".vat-beta-direct-capture");
+  if(!btn){btn=node("button","Preparar aplicación");btn.type="button";btn.className="btn secondary vat-beta-direct-capture";btn.style.cssText="font-size:12px;white-space:normal";btn.onclick=()=>{if(!check.checked){check.checked=true;check.dispatchEvent(new Event("change",{bubbles:true}));window.vatV166Toggle?.(check)}rowUI(item);updateQuickFlow();goToCapture(item)};title.append(btn)}
+  const label=check.checked?"Ir a captura":"Preparar aplicación";if(btn.textContent!==label)btn.textContent=label;
+ }
+ const selected=selectedQuick();
+ if(!selected.length){bar?.remove();return}
+ if(!bar){bar=node("button");bar.id="vatBetaQuickFloat";bar.type="button";bar.className="btn primary";bar.style.cssText="position:fixed;bottom:calc(18px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:900;width:max-content;max-width:90vw;box-shadow:0 4px 20px #0004;border-radius:30px;padding:12px 20px";bar.onclick=()=>{
+ const rows=selectedQuick();if(!rows.length)return;
+ const missing=rows.find(item=>current(item)&&!lotSelect(item)?.value);
+ if(missing){goToCapture(missing);return}
+ window.vatV166AddSelected?.();
+ };document.body.append(bar)}
+ const pending=selected.filter(item=>current(item)&&!lotSelect(item)?.value).length;
+ const label=pending?"Completar lotes ("+pending+" pendientes)":"Revisar "+selected.length+" vacuna"+(selected.length===1?"":"s");
+ if(bar.textContent!==label)bar.textContent=label;
+}
+function tick(){try{refreshPatient();updateQuickFlow();document.querySelectorAll(".vat-v166-item,#vatV165Rows .vat-v165-row").forEach(rowUI)}catch(e){console.warn("BETA: herramientas de captura",e)}}
 document.addEventListener("change",()=>setTimeout(tick,10));document.addEventListener("DOMContentLoaded",tick);setInterval(tick,700);
 window.vatBetaWarningDialog=function(items,blocking=false){return new Promise(resolve=>{if(document.getElementById('vatBetaClinicalDialog')){resolve(false);return;}
  const wrap=node("div");wrap.id="vatBetaClinicalDialog";wrap.style.cssText="position:fixed;inset:0;background:#0009;z-index:2147483100;display:grid;place-items:center;padding:16px";
