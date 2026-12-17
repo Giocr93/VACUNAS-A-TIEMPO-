@@ -62,5 +62,9 @@ def apply(out,html,replace):
     edit("js/modules/module-54-vat-v193148-clinical-inventory-fixes.js",[
       ("&&Number(x.qty)>0&&(!x.expiry||x.expiry>=day)", "&&Number(x.qty)>0&&(!x.expiry||x.expiry>=day)&&(wanted!=='covid-19'||!!window.VATWinterProducts?.product(x))"),
     ])
+    # Isolated local preview must not await a disabled cloud client before navigation.
+    edit("js/modules/module-97-vat-v2344-global-clinical-hydration.js",[
+      ("async function hydrate(id,options={}){","async function hydrate(id,options={}){if(window.VATCloud?.configured?.()===false)return {ok:false,skipped:true,reason:'beta_local'};"),
+    ])
     shutil.copyfile(Path("beta/winter-products.js"),out/"beta-winter-products.js")
     return replace(html,'<script src="beta-clinical-timing.js?v=2"></script>','<script src="beta-winter-products.js?v=1"></script><script src="beta-clinical-timing.js?v=2"></script>')

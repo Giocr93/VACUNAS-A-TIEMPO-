@@ -115,7 +115,17 @@ function updateQuickFlow(){
    const btn=node("button","Preparar vacunas seleccionadas");btn.type="button";btn.className="btn primary";btn.disabled=true;
    const checks=()=>[...card.querySelectorAll(".vat-beta-decision-check:checked")];
    card.addEventListener("change",()=>{const n=checks().length;btn.disabled=!n;btn.textContent=n?"Preparar "+n+" vacuna"+(n===1?"":"s"):"Preparar vacunas seleccionadas"});
-   btn.onclick=()=>{const keys=checks().map(c=>c.dataset.key);if(!keys.length)return;pendingDecision={id:String(id).replace(/^['"]|['"]$/g,""),keys,until:Date.now()+15000};patientButton.click()};
+   btn.onclick=()=>{const keys=checks().map(c=>c.dataset.key);if(!keys.length)return;const patientId=String(id).replace(/^['"]|['"]$/g,"");const local=(D().patients||[]).find(p=>str(p.id)===patientId);if(!local){alert("No se encontró el paciente seleccionado.");return}
+    pendingDecision={id:patientId,keys,until:Date.now()+15000};
+    // This isolated BETA has no cloud history; navigate directly rather than
+    // invoking a disconnected DOM button or waiting for remote hydration.
+    window.__vatPendingVaccinationPatientId=patientId;window.__vatActiveVaccinationPatientId=patientId;
+    window.quick("vaccination");
+    const select=()=>{if(!pendingDecision||pendingDecision.id!==patientId)return;const sel=document.getElementById("vatV165Patient");if(!sel||![...sel.options].some(o=>o.value===patientId))return;
+      if(sel.value!==patientId){sel.value=patientId;sel.dispatchEvent(new Event("change",{bubbles:true}));}
+      window.vatV166RenderSuggestions?.(local);transferDecision();
+    };select();setTimeout(()=>{if(!document.querySelector("#vatV165Suggest .vat-v166-panel:not(.vat-history-panel)"))select();},150);
+   };
    bar.append(btn);card.append(bar);
   }
  }
