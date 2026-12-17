@@ -12,12 +12,79 @@ const dateOf=r=>r.querySelector(".m65-date,.v166-date")?.value||today();
 const eligible=l=>l&&l.active!==false&&Number(l.qty)>0&&str(l.expiry)>=today();
 const invalidate=()=>window.vatV180Invalidate?.();
 function refreshPatient(){
- const p=patient(),sel=document.getElementById("vatV165Patient");let el=document.getElementById("vatBetaPatientFloat");
- if(!sel||!p){el?.remove();return}
- if(!el){el=node("aside");el.id="vatBetaPatientFloat";el.style.cssText="position:fixed;top:32px;right:8px;z-index:9999;max-width:min(92vw,440px);background:#fff;color:#17324d;border:2px solid #1784a6;border-radius:10px;box-shadow:0 3px 12px #0003;padding:8px 12px;font:14px system-ui;";document.body.append(el);}
- let age="Edad no disponible";if(p.birth){const b=new Date(p.birth+"T12:00:00"),d=new Date();if(!isNaN(b)&&b<=d){let m=(d.getFullYear()-b.getFullYear())*12+d.getMonth()-b.getMonth();if(d.getDate()<b.getDate())m--;age=m>=12?Math.floor(m/12)+" años "+m%12+" meses":m+" meses";if(m===0)age=Math.max(0,Math.floor((d-b)/86400000))+" días (aprox.)"}}
- const label=[p.name,p.pat||p.lastName,p.mat||p.secondLastName].filter(Boolean).join(" ")+" · "+age+" · Nac. "+(p.birth||"sin fecha");if(el.textContent!==label)el.textContent=label;
+ const p=patient(),sel=document.getElementById("vatV165Patient"),view=document.getElementById("view");let el=document.getElementById("vatBetaPatientFloat");
+ if(!sel||!p||!view){el?.remove();view?.classList.remove("vat-beta-capture-view");return}
+ if(typeof window.vatV170PatientStrip!=="function"){console.warn("BETA: ficha original no disponible");return}
+ view.classList.add("vat-beta-capture-view");
+ const signature=JSON.stringify([p.id,p.name,p.pat,p.mat,p.birth,p.sex,p.curp,p.address,p.ageb,p.sector,p.manzana,p.casa,today()]);
+ if(el&&el.parentElement===view&&el.dataset.patientSignature===signature)return;
+ el?.remove();
+ const holder=document.createElement("div");holder.innerHTML=window.vatV170PatientStrip(p);
+ el=holder.firstElementChild;if(!el)return;
+ el.id="vatBetaPatientFloat";el.dataset.patientSignature=signature;
+ const grid=el.querySelector(".vat-v170-clinical-grid");
+ if(grid){
+  const more=node("details");more.className="vat-beta-patient-more";more.append(node("summary","Más datos del paciente"));
+  const detail=node("div");detail.className="vat-beta-patient-more-grid";
+  [...grid.children].filter(x=>!x.matches(".name,.dob,.age")&&!/^\s*Sexo:/i.test(x.textContent)).forEach(x=>detail.append(x));
+  const source=el.querySelector(".vat-v170-source");if(source)detail.append(source);
+  more.append(detail);el.append(more);
+ }
+ view.prepend(el);
 }
+function compactCapture(){
+ const view=document.getElementById("view");if(!view?.classList.contains("vat-beta-capture-view"))return;
+ for(const item of view.querySelectorAll(".vat-v166-item")){
+  const selected=item.querySelector(".v166-check")?.checked,head=item.querySelector(".vat-v166-title");
+  if(!head)continue;
+  let btn=head.querySelector(".vat-beta-fold");
+  if(!btn){btn=node("button","");btn.type="button";btn.className="btn secondary vat-beta-fold";btn.onclick=()=>{item.classList.toggle("vat-beta-folded");updateFold(item,btn)};head.append(btn);}
+  btn.hidden=!selected;if(!selected)item.classList.remove("vat-beta-folded");updateFold(item,btn);
+  for(const note of item.querySelectorAll(".vat-v170-site-note")){
+   if(note.querySelector(".vat-beta-tech-details")||!note.querySelector(".vat-v171-source"))continue;
+   const details=node("details");details.className="vat-beta-tech-details";details.append(node("summary","Fundamento técnico · consultar"));
+   while(note.firstChild)details.append(note.firstChild);note.append(details);
+  }
+ }
+}
+function updateFold(item,btn){const folded=item.classList.contains("vat-beta-folded"),label=folded?"Editar detalles":"Plegar detalles";if(btn.textContent!==label)btn.textContent=label;btn.setAttribute("aria-expanded",String(!folded))}
+const style=node("style");style.textContent=`
+#vatBetaPatientFloat{position:sticky!important;top:28px!important;z-index:80;margin:0 0 10px!important;padding:10px 12px!important;max-width:100%;box-sizing:border-box}
+#vatBetaPatientFloat .vat-v170-clinical-grid{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:4px 12px!important;align-items:start}
+#vatBetaPatientFloat .name{grid-column:1/-1!important;font-size:1.04rem!important;line-height:1.3;overflow-wrap:anywhere}
+#vatBetaPatientFloat .dob{grid-column:auto!important;font-size:.88rem!important}
+#vatBetaPatientFloat .age{font-size:.94rem!important}
+#vatBetaPatientFloat .vat-beta-patient-more{font-size:.82rem;margin-top:5px}
+#vatBetaPatientFloat .vat-beta-patient-more-grid{display:grid;gap:4px;overflow-wrap:anywhere;margin-top:6px}
+.vat-beta-capture-view .vat-v170-patient-summary{display:none!important}
+.vat-beta-capture-view .vat-v166-title{flex-wrap:wrap;align-items:center;gap:6px}
+.vat-beta-capture-view .vat-v166-title label{flex:1 1 180px;min-width:0}
+.vat-beta-capture-view .vat-beta-fold{padding:6px 9px;font-size:.8rem;min-height:36px}
+.vat-beta-capture-view .vat-beta-fold[hidden]{display:none!important}
+.vat-beta-capture-view .vat-v166-item:not(.selected)>.vat-beta-vial-tools,.vat-beta-capture-view .vat-v166-item:not(.selected)>.vat-beta-weight-label{display:none!important}
+.vat-beta-capture-view .vat-v166-item.vat-beta-folded>.vat-v166-sub,.vat-beta-capture-view .vat-v166-item.vat-beta-folded>.vat-beta-vial-tools,.vat-beta-capture-view .vat-v166-item.vat-beta-folded>.vat-beta-weight-label{display:none!important}
+.vat-beta-capture-view .vat-beta-tech-details summary{cursor:pointer;font-weight:600}
+.vat-beta-capture-view .vat-v170-site-note:has(.vat-beta-tech-details){padding:6px 9px}
+.vat-beta-capture-view .vat-v166-item,.vat-beta-capture-view .vat-v165-row{scroll-margin-top:180px!important;min-width:0}
+@media(max-width:760px){
+ .vat-beta-capture-view .vat-v166-grid,.vat-beta-capture-view .vat-v165-fields,.vat-beta-capture-view .vat-v165-shared{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+ .vat-beta-capture-view .vat-v166-grid>.field,.vat-beta-capture-view .vat-v165-fields>.field,.vat-beta-capture-view .vat-v165-shared>.field{min-width:0!important;max-width:100%}
+ .vat-beta-capture-view .vat-v166-grid input,.vat-beta-capture-view .vat-v166-grid select,.vat-beta-capture-view .vat-v165-fields input,.vat-beta-capture-view .vat-v165-fields select,.vat-beta-capture-view .vat-v165-shared input,.vat-beta-capture-view .vat-v165-shared select{width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box;font-size:16px!important}
+ .vat-beta-capture-view .vat-v166-stock,.vat-beta-capture-view .vat-v166-manual,.vat-beta-capture-view .vat-v170-site-note{grid-column:1/-1!important}
+ .vat-beta-capture-view .vat-v166-item{padding:9px!important}
+ .vat-beta-capture-view .vat-v166-sub{margin-top:6px!important;padding-top:6px!important}
+ .vat-beta-capture-view .vat-v166-grid .field label{font-size:.86rem;margin-bottom:3px}
+ .vat-beta-capture-view .vat-beta-weight-label input{max-width:100%;box-sizing:border-box}
+ .vat-beta-capture-view .vat-beta-vial-tools select{max-width:100%;min-width:0}
+ .vat-beta-capture-view .vat-v166-actions{position:relative!important;top:auto!important}
+}
+@media(max-width:360px){#vatBetaPatientFloat .vat-v170-clinical-grid{grid-template-columns:minmax(0,1fr)!important}}
+`;document.head.append(style);
+const reviewTarget=window.vatV2340GoToReviewTarget;
+if(typeof reviewTarget==="function")window.vatV2340GoToReviewTarget=function(){
+ document.querySelectorAll(".vat-beta-folded").forEach(item=>{item.classList.remove("vat-beta-folded");const btn=item.querySelector(".vat-beta-fold");if(btn)updateFold(item,btn)});
+ return reviewTarget.apply(this,arguments);
+};
 function validVials(l,d){try{return (vapi()?.availableVials(l,d)||[]).filter(v=>new Date(v.openedAt)<=new Date()&&vapi().state(v).end&&new Date()<vapi().state(v).end)}catch(_){return[]}}
 function rowUI(r){
  if(r.dataset.vatSource==="quick")return;
@@ -39,7 +106,7 @@ function rowUI(r){
  const others=all.filter(o=>str(o.x.id)!==str(l.id));if(others.length){const label=node("div","Hay frascos vigentes de este biológico en otros lotes:");box.append(label);for(const o of others){const b=node("button","Usar "+o.x.lot+" · "+(o.v.physicalCode||o.v.id));b.type="button";b.className="btn secondary";b.onclick=()=>{const s=lotSelect(r);if(![...s.options].some(x=>x.value===str(o.x.id))){alert("Este lote no está disponible para la captura. Revisa inventario.");return}s.value=str(o.x.id);r.dataset.vatBetaVial=str(o.v.id);s.dispatchEvent(new Event("change",{bubbles:true}));invalidate();box.dataset.sig="";rowUI(r);};box.append(b)}}
  if(eligible(l)){const b=node("button",list.length||others.length?"Abrir otro frasco (justificar)":"Abrir frasco");b.type="button";b.className="btn";b.style.cssText="background:#f4b400;color:#2e2100;font-weight:700;margin:5px";b.onclick=()=>{vapi()?.open(l.id);invalidate()};box.append(b)}
 }
-function tick(){try{refreshPatient();document.querySelectorAll(".vat-v166-item,#vatV165Rows .vat-v165-row").forEach(rowUI)}catch(e){console.warn("BETA: herramientas de captura",e)}}
+function tick(){try{refreshPatient();document.querySelectorAll(".vat-v166-item,#vatV165Rows .vat-v165-row").forEach(rowUI);compactCapture()}catch(e){console.warn("BETA: herramientas de captura",e)}}
 document.addEventListener("change",()=>setTimeout(tick,10));document.addEventListener("DOMContentLoaded",tick);setInterval(tick,700);
 window.vatBetaWarningDialog=function(items,blocking=false){return new Promise(resolve=>{if(document.getElementById('vatBetaClinicalDialog')){resolve(false);return;}
  const wrap=node("div");wrap.id="vatBetaClinicalDialog";wrap.style.cssText="position:fixed;inset:0;background:#0009;z-index:2147483100;display:grid;place-items:center;padding:16px";
