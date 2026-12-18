@@ -53,6 +53,16 @@ rows=[row(md)];G.save();assert.equal(ctx.data.vaccinations.length,1,fields.vatV1
 fields.vatV165Patient.value='2';rows=[{...row(md),dose:'Única',row:{querySelector:q=>q==='.vat-beta-covid-risk'?{value:'Personal de salud'}:storage(q)}}];G.save();assert.equal(md.qty,3.5);assert.equal(vm2.remaining,3.5);assert.equal(ctx.data.vaccinations[1].volumeMl,.5);
 console.log('PASS: políticas, límite jornada/horas, edad, producto, disponibilidad y consumo real del gate pediátrico/adulto');
 assert.equal(ctx.data.vaccinations[1].screening.covidRisk,'Personal de salud');
+// Synthetic storage failure: the transaction must not consume inventory or leave a vaccination.
+const failedPatient={...child,id:987};
+ctx.data.patients.push(failedPatient);fields.vatV165Patient.value='987';
+rows=[row(md)];const originalSave=ctx.save,oldCount=ctx.data.vaccinations.length,oldAudit=ctx.data.openVialAudit.length,oldQty=md.qty,oldRemaining=vm2.remaining;
+ctx.save=()=>false;G.save();
+assert.equal(ctx.data.vaccinations.length,oldCount);assert.equal(ctx.data.openVialAudit.length,oldAudit);assert.equal(md.qty,oldQty);assert.equal(vm2.remaining,oldRemaining);
+assert.match(fields.vatV165Msg.innerHTML,/No se guardó la aplicación/);
+ctx.save=originalSave;ctx.data.patients.pop();fields.vatV165Patient.value='2';
+console.log('PASS: fallo de almacenamiento revierte aplicación, inventario y frasco.');
+
 const T=ctx.VATBetaTiming;
 const person=(birth,dates=[])=>({id:50,birth,__portalVaccinations:dates.map(date=>({vaccine:'COVID-19',date}))});
 const covid=(p,on=day,risk='')=>T.covid(p,on,undefined,risk)[0];
@@ -119,3 +129,4 @@ assert.ok(check(middle,{row:shadow,dose:'Única'}).ok);
 controls['.vat-moderna-confirm'].checked=false;
 has(check(middle,{row:shadow,dose:'Única'}),'MODERNA_STORAGE');
 console.log('PASS: Moderna entre jornadas, 24 h exactas, conservación vinculada al frasco, captura rápida y registro');
+
