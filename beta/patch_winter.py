@@ -88,6 +88,11 @@ def apply(out,html,replace):
     g=replace(g," if(f==='bcg'){"," if(f==='hepatitis-b'&&ageMonths(patient,row.date)<132&&!row.row?.querySelector?.('.vat-hepb-neonatal-review')?.checked)errors.push({code:'HEPB_NEONATAL_REVIEW',message:'Confirma indicación clínica para Hepatitis B monovalente antes de los 11 años (peso, edad gestacional, exposición materna y antecedentes). No aplicar como refuerzo rutinario de hexavalente.'});\n if(f==='bcg'){")
     g=replace(g,"inventoryUnitsConsumed:plan.result.units||1,vialId:","hepbRegimen:plan.result.hepB?.regimen||undefined,hepbNeonatalReviewed:x.row?.querySelector?.('.vat-hepb-neonatal-review')?.checked||undefined,inventoryUnitsConsumed:plan.result.units||1,vialId:")
     gate.write_text(g,"utf-8")
+    capture=out/"js/modules/module-02-vat-v165-script.js"
+    c=capture.read_text("utf-8")
+    start=c.index(" else if(f==='hepatitis-b'){");end=c.index("\n",start)
+    c=replace(c,c[start:end]," else if(f==='hepatitis-b'){route='Intramuscular';site=m!=null&&m<18?'Muslo anterolateral izquierdo':'Región deltoidea derecha';volume=m==null?'Confirmar edad':m<132?'0.5 mL = 10 µg · confirmar indicación':'Según esquema confirmado: 10 o 20 µg'}")
+    capture.write_text(c,"utf-8")
     # Remove the older contradictory age-based hint; the reviewed selector is rendered by BETA UI.
     oldhb=out/"js/modules/module-39-vat-v19304k-hepb-clinical.js"
     a=oldhb.read_text("utf-8")
