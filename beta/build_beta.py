@@ -227,7 +227,7 @@ from patch_winter import apply as apply_winter
 html=apply_winter(OUT,html,replace_once)
 # Rapid capture and daily print pagination on the isolated BETA only.
 shutil.copyfile(Path("beta/rapid-capture.js"),OUT/"beta-rapid-capture.js")
-html=replace_once(html,"</body>",'<script src="beta-rapid-capture.js?v=2"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-rapid-capture.js?v=3"></script></body>')
 g=gate_path.read_text("utf-8")
 g=replace_once(g," const rows=typeof window.vatV165Collect", """ if(window.VATRapid?.active()&&!window.VATRapid.confirmed()){msg.textContent='Confirma la revisión y las dosis efectivamente aplicadas en Atención rápida.';return}
  const rows=typeof window.vatV165Collect""")
