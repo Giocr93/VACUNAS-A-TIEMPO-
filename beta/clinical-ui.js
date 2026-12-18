@@ -60,6 +60,19 @@ function rowUI(r){
   }
  }else{r.querySelector(".vat-beta-covid-risk-label")?.remove();r.querySelector(".vat-beta-accelerated-label")?.remove();r.querySelector(".vat-beta-risk-label")?.remove();}
 
+ // Explicit HB regimen at 11+; never imply that adolescence requires a pediatric volume.
+ let hbLabel=r.querySelector(".vat-hepb-regimen-label");
+ const hbCurrent=f==="hepatitis-b"&&isCurrent&&p?.birth&&d&&t;
+ const hbContext=hbCurrent?JSON.stringify([p.id,d]):"";
+ if(r.dataset.hbContext!==hbContext){hbLabel?.remove();hbLabel=null;r.dataset.hbContext=hbContext;}
+ if(hbCurrent&&!hbLabel){
+  hbLabel=node("label",d>=t.month(p.birth,132)?"Hepatitis B · esquema indicado":"Hepatitis B · dosis de 10 µg (0.5 mL). Confirmar indicación neonatal.");
+  hbLabel.className="vat-hepb-regimen-label";hbLabel.style.cssText="display:block;padding:8px;background:#fff6e5;color:#503100";
+  if(d>=t.month(p.birth,132)){const sel=node("select");sel.className="vat-hepb-regimen";sel.append(new Option("Confirmar esquema…",""),new Option("2 dosis de 20 µg · 1 mL por dosis","20"),new Option("3 dosis de 10 µg · 0.5 mL por dosis","10"));sel.onchange=invalidate;hbLabel.append(sel);}
+  else{const check=node("input");check.type="checkbox";check.className="vat-hepb-neonatal-review";check.onchange=invalidate;hbLabel.append(check,document.createTextNode(" Confirmé peso, edad gestacional, exposición materna, antecedentes e indicación clínica."));}
+  r.append(hbLabel);
+ }
+ if(!hbCurrent)hbLabel?.remove();
  let box=r.querySelector(".vat-beta-vial-tools");
  if(!box){box=node("div");box.className="vat-beta-vial-tools";box.style.cssText="margin:8px 0;padding:8px;border-radius:8px;background:#fff6e5;border:1px solid #e0b56b;color:#503100";r.append(box);}
  const weightNeeded=f==="bcg"&&isCurrent;
@@ -173,3 +186,4 @@ window.vatBetaWarningDialog=function(items,blocking=false){return new Promise(re
 })};
 window.vatBetaErrorDialog=items=>window.vatBetaWarningDialog(items,true);
 })();
+
