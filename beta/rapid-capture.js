@@ -21,8 +21,8 @@ function provisionalCurp(p,entity,today){
 const officialCurpFormat=s=>/^[A-ZÑ]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/.test(s)&&s.slice(11,13)!=="XX"&&Object.hasOwn(birthEntities,s.slice(11,13));
 // Catálogo inicial de la unidad ficticia, según la lista facilitada por Gio.
 const demoUnitId="00000000-0000-4000-8000-000000000002";
-const carranzaCatalog=["Venustiano Carranza","El Manantial","Miguel Alemán","Ampliación Miguel Alemán","Primero de Mayo","Las Vegas","Carranza Primera Sección","Carranza Segunda Sección","Carranza Tercera Sección"];
-const colonyAliases={"VENUSTIANO CARRANZA":["VC","V CARRANZA","B CARRANZA"],"EL MANANTIAL":["MANANTIAL"],"PRIMERO DE MAYO":["1 DE MAYO","1RO DE MAYO"],"CARRANZA PRIMERA SECCION":["CARRANZA 1","CARRANZA 1A"],"CARRANZA SEGUNDA SECCION":["CARRANZA 2","CARRANZA 2A"],"CARRANZA TERCERA SECCION":["CARRANZA 3","CARRANZA 3A"]};
+const carranzaCatalog=["Venustiano Carranza","El Manantial","Miguel Alemán","Ampliación Miguel Alemán","Primero de Mayo","Las Vegas","Carranza Primera Sección","Carranza Segunda Sección","Carranza Tercera Sección","José López Portillo","Ocho de Marzo","Nueve de Marzo","Unidad Habitacional Militar"];
+const colonyAliases={"VENUSTIANO CARRANZA":["VC","V CARRANZA","B CARRANZA"],"EL MANANTIAL":["MANANTIAL"],"PRIMERO DE MAYO":["1 DE MAYO","1RO DE MAYO"],"CARRANZA PRIMERA SECCION":["CARRANZA 1","CARRANZA 1A"],"CARRANZA SEGUNDA SECCION":["CARRANZA 2","CARRANZA 2A"],"CARRANZA TERCERA SECCION":["CARRANZA 3","CARRANZA 3A"],"OCHO DE MARZO":["8 DE MARZO","8 MARZO"],"NUEVE DE MARZO":["9 DE MARZO","9 MARZO"],"UNIDAD HABITACIONAL MILITAR":["UNIDAD MILITAR","UHM","HABITACIONAL MILITAR"],"JOSE LOPEZ PORTILLO":["LOPEZ PORTILLO","JLP"]};
 function neighborhoodCatalog(unitId,byUnit={}){
  const id=String(unitId||"");
  const source=id&&Object.hasOwn(byUnit||{},id)&&Array.isArray(byUnit[id])?byUnit[id]:id===demoUnitId?carranzaCatalog:[];
@@ -55,7 +55,21 @@ function validate(p,today){if(!p.name||(!p.pat&&!p.mat)||!/^\d{4}-\d{2}-\d{2}$/.
  if(!p.addressStreet||!p.addressNeighborhood||!p.addressExt)return "Completa calle, número (o S/N) y colonia.";
  return "";
 }
-const api={norm,match,candidateReason,validate,codes,coverageForKey,birthEntities,provisionalCurp,officialCurpFormat,neighborhoodCatalog,neighborhoodMatches,normalizeNeighborhood};root.VATRapid=api;
+async function persistRapidPatient(data,patient,save,confirmedInStorage=()=>false){
+ if(!Array.isArray(data?.patients)||typeof save!=="function")return {ok:false,reason:"El almacenamiento de pacientes no está disponible. Recarga la BETA."};
+ if(data.patients.some(x=>String(x.id)===String(patient.id)))return {ok:false,reason:"Identificador ocupado. Intenta nuevamente."};
+ data.patients.push(patient);
+ try{
+  const result=await save();
+  if(result===false)throw Error("El guardado devolvió un error.");
+  return {ok:true};
+ }catch(error){
+  if(confirmedInStorage(patient.id))return {ok:true,warning:true};
+  const index=data.patients.indexOf(patient);if(index>=0)data.patients.splice(index,1);
+  return {ok:false,reason:"No se guardó el paciente. Revisa el almacenamiento del navegador y vuelve a intentarlo."};
+ }
+}
+const api={persistRapidPatient,norm,match,candidateReason,validate,codes,coverageForKey,birthEntities,provisionalCurp,officialCurpFormat,neighborhoodCatalog,neighborhoodMatches,normalizeNeighborhood};root.VATRapid=api;
 if(typeof document==="undefined")return;
 const D=()=>root.data||{},get=id=>document.getElementById(id),node=(tag,text)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;return x},today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 let fast=false,lastSaved="",selectedId="",reopen=false;
@@ -184,9 +198,17 @@ function openScreen(){if(!isPatientHome()||get("vatRapidPanel"))return false;
   }
  }
  const age=node("small");age.setAttribute("aria-live","polite");form.elements.birth.oninput=()=>{const b=form.elements.birth.value,t=today();if(b&&b<=t){let m=(+t.slice(0,4)-+b.slice(0,4))*12+(+t.slice(5,7)-+b.slice(5,7))-(t.slice(8)<b.slice(8)?1:0);age.textContent="Edad: "+(m<12?m+" meses":Math.floor(m/12)+" años, "+m%12+" meses")}else age.textContent=""};
- const actions=node("div");actions.className="vr-actions";const create=node("button","Guardar y seleccionar vacunas");create.type="submit";create.className="btn primary";actions.append(age,create);form.append(actions);
+ const actions=node("div");actions.className="vr-actions";const create=node("button","Guardar y seleccionar vacunas");create.id="vatRapidSavePatient";create.type="button";create.className="btn primary";actions.append(age,create);form.append(actions);form.noValidate=true;
+ let saving=false;
+ function feedback(message){msg.textContent=message;msg.scrollIntoView?.({block:"nearest"});}
+ function storedPatient(id){try{return (JSON.parse(root.localStorage?.getItem("vat_v1_data")||"{}").patients||[]).some(x=>String(x.id)===String(id))}catch(_){return false}}
  function changeMode(isNew){closeNeighborhood();form.hidden=!isNew;searchPane.hidden=isNew;searchTab.className="btn "+(isNew?"secondary":"primary");newTab.className="btn "+(isNew?"primary":"secondary");searchTab.setAttribute("aria-pressed",String(!isNew));newTab.setAttribute("aria-pressed",String(isNew));msg.textContent="";(isNew?form.elements.pat:search).focus()}
- function choose(p){if(typeof root.vatOpenVaccinationFor!=="function"){msg.textContent="No se pudo abrir el registro de vacunas.";return false}fast=true;selectedId=String(p.id);root.vatOpenVaccinationFor(p.id);msg.textContent="Abriendo registro de vacunas…";return true}
+ function choose(p){
+  if(typeof root.vatOpenVaccinationFor!=="function"){feedback("No se pudo abrir el registro de vacunas. Busca el expediente guardado en Pacientes.");return false}
+  fast=true;selectedId=String(p.id);
+  try{root.vatOpenVaccinationFor(p.id);msg.textContent="Abriendo registro de vacunas…";return true}
+  catch(_){fast=false;selectedId="";feedback("El expediente está disponible en Pacientes; no se pudo abrir vacunación. Intenta seleccionarlo de nuevo.");return false}
+ }
  function result(p){
   const row=node("div");row.className="vr-result-row";
   const pending=!p.curp&&p.curpProvisional;
@@ -208,21 +230,33 @@ function openScreen(){if(!isPatientHome()||get("vatRapidPanel"))return false;
   return row;
  }
  search.oninput=()=>{results.replaceChildren();const q=norm(search.value);if(q.length<2)return;const hits=(D().patients||[]).filter(p=>q.split(" ").every(w=>norm([p.pat,p.mat,p.name,p.curp||p.curpProvisional].join(" ")).includes(w)));hits.slice(0,15).forEach(p=>results.append(result(p)));if(!hits.length)results.append(node("p","Sin coincidencias. Si es nuevo, utiliza + Paciente nuevo."));else if(hits.length>15)results.append(node("small","Escribe más datos para acotar la búsqueda."))};
- form.onsubmit=e=>{e.preventDefault();const p=formData();p.addressNeighborhood=normalizeNeighborhood(p.addressNeighborhood,activeNeighborhoodCatalog());p.curp=norm(p.curp);if(entitySelector.value!=="XX")p.birthEntityCode=entitySelector.value;
+ async function saveRapid(e){
+ e?.preventDefault();if(saving)return;
+ saving=true;create.disabled=true;create.textContent="Guardando…";feedback("Revisando datos del paciente…");
+ try{
+ const p=formData();p.addressNeighborhood=normalizeNeighborhood(p.addressNeighborhood,activeNeighborhoodCatalog());p.curp=norm(p.curp);if(entitySelector.value!=="XX")p.birthEntityCode=entitySelector.value;
  if(p.curp.endsWith("??")){
-  if(p.curp!==provisionalCurp(p,entitySelector.value,today())){msg.textContent="Los datos cambiaron. Vuelve a generar el CURP provisional.";return}
+  if(p.curp!==provisionalCurp(p,entitySelector.value,today())){feedback("Los datos cambiaron. Vuelve a generar el CURP provisional.");return}
   p.curpProvisional=p.curp;p.curp="";
  }
- const problem=validate(p,today());if(problem){msg.textContent=problem;return}
+ const problem=validate(p,today());if(problem){feedback(problem);return}
  const found=match(p,D().patients||[]);if(found.length){
   if(found.some(x=>candidateReason(p,x)==="conflict")){
-   msg.textContent="Datos de identidad contradictorios. No se guardó ni se vinculó ningún expediente. Verifica el documento oficial y revisa el expediente en Pacientes.";
+   feedback("Datos de identidad contradictorios. No se guardó ni se vinculó ningún expediente. Verifica el documento oficial y revisa el expediente en Pacientes.");
    return;
   }
   changeMode(false);msg.textContent="Posible duplicado. Confirma la identidad antes de seleccionar el expediente existente.";results.replaceChildren(...found.map(result));return
  }
  const u=user();Object.assign(p,{id:Date.now(),globalPatientId:root.crypto?.randomUUID?.(),registeredUnitId:u.unitId||"",registeredUnitName:u.unitName||"",registeredById:u.id||u.userId||"",registeredByName:u.name||u.fullName||"",registeredAt:new Date().toISOString(),healthCoverageCode:codes[p.healthCoverage],rapidRegistration:true,whatsappConsent:false,phone:"",guardian:""});
- D().patients.push(p);if(root.save?.()===false){D().patients.pop();msg.textContent="No se guardó el paciente.";return}form.reset();closeNeighborhood();curpNote.hidden=true;age.textContent="";changeMode(false);choose(p);};
+ const outcome=await persistRapidPatient(D(),p,typeof root.save==="function"?()=>root.save():null,storedPatient);
+ if(!outcome.ok){feedback(outcome.reason);return}
+ form.reset();closeNeighborhood();curpNote.hidden=true;age.textContent="";changeMode(false);
+ results.replaceChildren(result(p));feedback("Paciente guardado correctamente.");
+ choose(p);
+ }catch(_){feedback("No se pudo completar el registro. Revisa si el paciente ya aparece en Pacientes antes de volver a guardar.")}
+ finally{saving=false;create.disabled=false;create.textContent="Guardar y seleccionar vacunas"}
+ }
+ create.addEventListener("click",saveRapid);form.addEventListener("submit",saveRapid);
  changeMode(false);msg.textContent=lastSaved;box.scrollIntoView?.({block:"start"});return true;
 }
 function mount(){style();const v=get("view");if(!v)return;const panel=get("vatRapidPanel");
@@ -249,6 +283,7 @@ api.afterSave=(created)=>{if(!fast||!created.length||!created.every(x=>String(x.
 document.addEventListener("change",e=>{if(e.target?.closest?.("#vatV165Suggest,#vatV165Rows,#vatV165Patient")&&get("vatRapidConfirm"))get("vatRapidConfirm").checked=false});
 setInterval(mount,350);document.addEventListener("DOMContentLoaded",mount);
 })(typeof window!=="undefined"?window:globalThis);
+
 
 
 
