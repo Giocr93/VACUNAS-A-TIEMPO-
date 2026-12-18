@@ -6,11 +6,13 @@ const p={pat:'Prueba',mat:'Demo',name:'Juan',birth:'2024-01-01',sex:'Masculino',
 assert.deepEqual(Array.from({length:9},(_,i)=>R.coverageForKey(String(i+1))),['SSA','IMSS','ISSSTE','IMSS BIENESTAR','SEDENA','SEMAR','PEMEX','DIF','OTROS']);
 assert.equal(R.coverageForKey('0'),'');
 const demo='00000000-0000-4000-8000-000000000002',catalog=R.neighborhoodCatalog(demo);
-assert.equal(catalog.length,9);
+assert.equal(catalog.length,13);
 assert.deepEqual(R.neighborhoodMatches('VC',catalog),['Venustiano Carranza']);
 assert.deepEqual(R.neighborhoodMatches('Miguel aleman',catalog),['Miguel Alemán','Ampliación Miguel Alemán']);
 assert.deepEqual(R.neighborhoodMatches('carranza 2',catalog),['Carranza Segunda Sección']);
 assert.deepEqual(R.neighborhoodMatches('lomas 4',catalog),[]);
+assert.deepEqual(R.neighborhoodMatches('8 de marzo',catalog),['Ocho de Marzo']);
+assert.deepEqual(R.neighborhoodMatches('UHM',catalog),['Unidad Habitacional Militar']);
 assert.equal(R.normalizeNeighborhood('venustiano carranza',catalog),'Venustiano Carranza');
 assert.equal(R.normalizeNeighborhood('Lomas 4',catalog),'Lomas 4');
 assert.equal(R.normalizeNeighborhood('Vegas 2',catalog),'Vegas 2');
@@ -56,7 +58,7 @@ if(process.env.VAT_RAPID_BROWSER!=='1')process.exit(0);
  const colony=page.getByRole('combobox',{name:'Colonia'});
  await page.getByRole('button',{name:'Mostrar colonias'}).click();
  const options=page.getByRole('listbox',{name:'Colonias de la unidad'});
- assert.equal(await options.getByRole('option').count(),9);
+ assert.equal(await options.getByRole('option').count(),13);
  await colony.fill('VC');
  assert.equal(await options.getByRole('option').count(),1);
  await colony.press('ArrowDown');await colony.press('Enter');
@@ -73,7 +75,7 @@ if(process.env.VAT_RAPID_BROWSER!=='1')process.exit(0);
  assert.equal(await page.locator('#vatRapidCurp').inputValue(),'PUDJ240101HVZRMN??');
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- await page.getByRole('button',{name:'Guardar y seleccionar vacunas'}).click();
+ await page.getByRole('button',{name:'Guardar y seleccionar vacunas'}).click();await page.waitForFunction(()=>window.data.patients.length===1);
  const stored=await page.evaluate(()=>window.data.patients[0]);assert.equal(stored.curp,'');assert.equal(stored.curpProvisional,'PUDJ240101HVZRMN??');assert.equal(stored.healthCoverageCode,'2');assert.equal(stored.addressNeighborhood,'Lomas 4');assert.equal(stored.birthEntityCode,'VZ');
  await page.getByPlaceholder('Nombre, apellidos o CURP').fill('Prueba');
  await page.getByRole('button',{name:'Completar CURP'}).click();
@@ -90,5 +92,6 @@ if(process.env.VAT_RAPID_BROWSER!=='1')process.exit(0);
  console.log('PASS: interfaz Chromium, selección por teclado, generación, guardado separado, búsqueda y corrección del mismo expediente; ancho móvil.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
 
 
