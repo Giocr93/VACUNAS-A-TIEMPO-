@@ -45,7 +45,7 @@ function makeDemo(now){
  ];
  lots.forEach((l,i)=>{
   const [productCode,vaccine,family,dosesPerVial,suffix,bcgStrain="",multidosePolicy="auto"]=l;
-  inventory.push({id:981000+i,productCode,vaccine,family,lot:"DEMO-"+suffix,expiry:days(suffix==="TD-LOTE-CADUCADO"?-2:180),entryDate:days(-7),levelEntryDate:days(-7),localEntryDate:days(-7),qty:dosesPerVial*4,vialCount:4,laboratory:"Laboratorio ficticio",presentation:"Simulación",dosesPerVial,bcgStrain,multidosePolicy,storageLevel:"local",active:true,unitId,unit_id:unitId,demoFixture:true,notes:"Datos ficticios, no utilizar clínicamente",...(productCode==="HEPB_20"?{doseUnitMl:.5}:{})});
+  inventory.push({id:981000+i,productCode,vaccine,family,lot:"DEMO-"+suffix,expiry:days(suffix==="TD-LOTE-CADUCADO"?-2:180),entryDate:days(-7),levelEntryDate:days(-7),localEntryDate:days(-7),qty:dosesPerVial*4,vialCount:4,laboratory:"Laboratorio ficticio",presentation:"Simulación",dosesPerVial,bcgStrain,multidosePolicy,storageLevel:"local",active:productCode!=="HEPB_PED",unitId,unit_id:unitId,demoFixture:true,notes:"Datos ficticios, no utilizar clínicamente",...(productCode==="HEPB_20"?{doseUnitMl:.5}:{})});
  });
  const vial=(suffix,hours,ago)=>{const x=inventory.find(l=>l.lot==="DEMO-"+suffix);openVials.push({id:"demo-vial-"+suffix,inventoryId:x.id,physicalCode:"DEMO-F01",vaccine:x.vaccine,family:x.family,lot:x.lot,bcgStrain:x.bcgStrain,useLocation:"unit",openedAt:new Date(now.getTime()-ago*3600000).toISOString(),openedBy:"Enfermería DEMO",initialDoses:x.dosesPerVial,remaining:x.dosesPerVial,policyHours:hours,manualUseBy:"",status:"open",createdAt:now.toISOString(),unitId,unitName,demoFixture:true});};
  vial("BCG-4H-VENCIDO",4,5);vial("BCG-6H-VENCIDO",6,7);vial("BCG-ABIERTO",4,.2);vial("SR-6H-VENCIDO",6,7);vial("TD-ABIERTO",672,1);
@@ -112,6 +112,13 @@ if(current.betaFixtureVersion===version&&!current.betaWinter2026Seeded){
  current.inventory=current.inventory||[];for(const x of add)if(!current.inventory.some(y=>y.id===x.id||y.lot===x.lot))current.inventory.push({...template,...x,multidosePolicy:"auto"});
  current.betaWinter2026Seeded=true;localStorage.setItem(key,JSON.stringify(current));
 }
+// Retire only the original synthetic legacy HepB lot from the list of usable lots.
+// Do not change quantities or records, or alter manually captured lots.
+if(current.betaFixtureVersion===version){
+ let changed=false;
+ for(const lot of current.inventory||[])if(lot.demoFixture===true&&lot.productCode==="HEPB_PED"&&lot.lot==="DEMO-HEPB-PED"&&lot.active!==false){lot.active=false;changed=true}
+ if(changed)localStorage.setItem(key,JSON.stringify(current));
+}
 document.addEventListener("DOMContentLoaded",()=>{
  const nav=document.getElementById("nav");if(!nav||document.getElementById("vatBetaDemoGuide"))return;
  const panel=document.createElement("details");panel.id="vatBetaDemoGuide";panel.style.cssText="background:#fff;color:#17324d;border:2px solid #e5a34d;border-radius:10px;padding:10px;margin:10px 0;font:14px system-ui";
@@ -120,4 +127,5 @@ document.addEventListener("DOMContentLoaded",()=>{
  panel.querySelector("#vatBetaReset").onclick=()=>{if(confirm("Se restablecerán los pacientes, lotes y frascos DEMO y los registros asociados. Los datos independientes de las pruebas se conservarán. ¿Continuar?")){localStorage.setItem(resetKey,"1");location.reload();}};
 },{once:true});
 })();
+
 
