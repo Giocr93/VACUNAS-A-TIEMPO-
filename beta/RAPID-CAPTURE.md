@@ -14,3 +14,8 @@ Pruebas: python beta/test_build_local.py (local, con ZIP fijado y hashes); node 
 
 ## Excel RDA (BETA)
 El botón de descarga exporta desde la plantilla XLSX original, con 1-A, 1-B, 1-C, 06-P (ambas caras) y Conciliación BETA. Solo aplicaciones de la fecha y del vacunador conectado; antecedentes excluidos. Paginación 10/10/12, papel oficio/legal horizontal y ajuste a página. No se aproxima una categoría desconocida a otra vacuna ni se inventan códigos censales. Las observaciones requieren revisión antes de imprimir. La hoja de conciliación contiene datos clínicos y debe manejarse localmente como información confidencial. Pendiente: contraste con macro oficial, revisión visual en Excel/impresora y exportación Anexo H. La plantilla contiene categorías que requieren metadatos adicionales (p. ej. VPH y grupo de riesgo); no se certifica todavía la entrega institucional.
+
+
+
+## Derechohabiencia y CURP provisional
+El desplegable de alta rápida muestra 1–9 conforme a la macro y acepta la tecla numérica cuando tiene foco. El botón junto a CURP construye una aproximación editable con nombre, apellidos, sexo, nacimiento y entidad opcional (XX si se desconoce); termina en ?? porque no asigna homoclave ni dígito oficial. Se conserva como curpProvisional, separado del campo curp para evitar que el RDA o la detección por CURP traten un borrador como identidad confirmada. En búsqueda de expediente aparece Completar CURP y permite corregir el valor con el documento, sin crear un paciente adicional. El RDA avisa en conciliación si falta el CURP oficial. Revisar todo el valor contra el documento, incluidos casos con nombres y apellidos especiales. El modo BETA usa sólo datos ficticios.
