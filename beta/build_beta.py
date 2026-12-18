@@ -227,13 +227,35 @@ from patch_winter import apply as apply_winter
 html=apply_winter(OUT,html,replace_once)
 # Rapid capture and daily print pagination on the isolated BETA only.
 shutil.copyfile(Path("beta/rapid-capture.js"),OUT/"beta-rapid-capture.js")
-html=replace_once(html,"</body>",'<script src="beta-rapid-capture.js?v=6"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-rapid-capture.js?v=7"></script></body>')
 g=gate_path.read_text("utf-8")
-g=replace_once(g," const rows=typeof window.vatV165Collect", """ if(window.VATRapid?.active()&&!window.VATRapid.confirmed()){msg.textContent='Confirma la revisión y las dosis efectivamente aplicadas en Atención rápida.';return}
+g=replace_once(g," const rows=typeof window.vatV165Collect", """ if(window.VATRapid?.active()&&!window.VATRapid.confirmed()){showErrors(msg,[{message:'Confirma la revisión y las dosis efectivamente aplicadas en Atención rápida (casilla de verificación antes de Guardar).'}]);return}
  const rows=typeof window.vatV165Collect""")
 
 g=replace_once(g,"if(typeof window.patientRecord==='function')window.patientRecord(p.id)","if(window.VATRapid?.afterSave(created))return;if(typeof window.patientRecord==='function')window.patientRecord(p.id)")
+g=replace_once(g,"if(!p){msg.textContent='Selecciona al paciente.';return}if(!vaccinator){msg.textContent='Captura el vacunador responsable.';return}if(!reviewed){msg.textContent='Confirma la verificación previa.';return}", """if(!p){showErrors(msg,[{message:'Selecciona al paciente.'}]);return}if(!vaccinator){showErrors(msg,[{message:'Captura el vacunador responsable.'}]);return}if(!reviewed){showErrors(msg,[{message:'Marca la casilla de verificación previa.'}]);return}""")
+g=replace_once(g,"if(!rows.length){msg.textContent='Captura por lo menos una vacuna.';return}if(rows.length>20){msg.textContent='El máximo es de 20 vacunas por consulta.';return}","if(!rows.length){showErrors(msg,[{message:'Captura por lo menos una vacuna.'}]);return}if(rows.length>20){showErrors(msg,[{message:'El máximo es de 20 vacunas por consulta.'}]);return}")
+g=replace_once(g,"function showErrors(msg,items){window.vatBetaErrorDialog?.(items);","function showErrors(msg,items){if(typeof window.vatBetaErrorDialog==='function')window.vatBetaErrorDialog(items);else msg.scrollIntoView?.({block:'center'});")
+# Restore only the touched records on a pre-persistence failure (the old gate
+# reported success even when the core save returned false).
+g=replace_once(g," try{\n   // Reserva/consume frascos PRIMERO.", """ const beforeTx={vaccinations:window.data.vaccinations.length,audit:window.data.openVialAudit,auditLength:window.data.openVialAudit?.length||0,profile:p.clinicalProfile,lots:new Map(current.filter(x=>x.lot).map(x=>[x.lot,x.lot.qty])),vials:new Map(current.filter(x=>x.result.vial).map(x=>[x.result.vial,{...x.result.vial}]))};
+ let committed=false;
+ function rollback(){window.data.vaccinations.splice(beforeTx.vaccinations);if(Array.isArray(beforeTx.audit)){beforeTx.audit.splice(beforeTx.auditLength);window.data.openVialAudit=beforeTx.audit}else if(beforeTx.audit===undefined)delete window.data.openVialAudit;else window.data.openVialAudit=beforeTx.audit;if(beforeTx.profile===undefined)delete p.clinicalProfile;else p.clinicalProfile=beforeTx.profile;for(const [lot,qty] of beforeTx.lots)lot.qty=qty;for(const [vial,old] of beforeTx.vials){for(const k of Object.keys(vial))if(!Object.hasOwn(old,k))delete vial[k];Object.assign(vial,old)}}
+ function persisted(){try{const stored=JSON.parse(window.localStorage?.getItem('vat_v1_data')||'{}').vaccinations||[];return created.length===plans.length&&created.every(r=>stored.some(x=>String(x.id)===String(r.id)))}catch(_){return false}}
+ try{
+   // Reserva/consume frascos PRIMERO.""")
+g=replace_once(g,"if(typeof window.save==='function')window.save();","if(typeof window.save!=='function'||window.save()===false)throw new Error('No fue posible confirmar el almacenamiento local.');committed=true;")
+g=replace_once(g,"}catch(err){console.error('[Clinical Safety Gate] commit cancelado',err);showErrors(msg,[{message:`No se guardó la aplicación: ${err.message||err}`}]);}","""}catch(err){console.error('[Clinical Safety Gate] error de guardado o navegación',err);if(committed||persisted()){msg.textContent='Aplicación guardada. No se pudo completar la navegación; revisa el expediente antes de repetir.';msg.scrollIntoView?.({block:'center'});return}rollback();showErrors(msg,[{message:`No se guardó la aplicación: ${err.message||err}`}]);}""")
 gate_path.write_text(g,"utf-8")
+# Hepatitis B: only current stock presentation for new entries; preserve the legacy identifiers
+# and old lots so that historical records and inventory counts are not rewritten.
+hep_inventory=OUT/"js/modules/module-36-vat-v19303-inventory-editor.js"
+hi=hep_inventory.read_text("utf-8")
+hi=replace_once(hi,"return BIOLOGICS.map(b=>`<option", "return BIOLOGICS.filter(b=>b.code!=='HEPB_PED'||selected==='HEPB_PED').map(b=>`<option")
+hi=replace_once(hi,"name:'Hepatitis B pediátrica 10 µg unidosis'","name:'Hepatitis B pediátrica 10 µg unidosis (presentación anterior)'")
+hi=replace_once(hi,"name:'Hepatitis B 20 µg multidosis'","name:'Hepatitis B 20 µg/mL multidosis'")
+hi=replace_once(hi,"  if(entryDate>today())","  if(productCode==='HEPB_PED'&&(!previous||previous.productCode!=='HEPB_PED')){if(msg)msg.textContent='Presentación anterior: no registrarla como nueva entrada. Selecciona la presentación realmente disponible.';return}\n  if(previous&&['HEPB_PED','HEPB_20'].includes(previous.productCode)&&previous.productCode!==productCode){if(msg)msg.textContent='No conviertas un lote existente a otra presentación. Concilia sus existencias y registra el nuevo lote.';return}\n  if(entryDate>today())")
+hep_inventory.write_text(hi,"utf-8")
 report=OUT/"js/modules/module-61-vat-v193155-official-formats-final.js"
 r=report.read_text("utf-8")
 r=replace_once(r,"function appliedHere(v){const s=", "function appliedHere(v){if(v.recordType==='history'||v.deleted||v._deleted||v.clinicalSafety?.status==='REVIEW_REQUIRED')return false;const s=")
@@ -286,6 +308,7 @@ for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT
 assert not (OUT/"service-worker.js").exists()
 assert "vatDemoEnter" in (OUT/AUTH).read_text("utf-8")
 print("Isolated static BETA assembled; browser functional validation still required.")
+
 
 
 
