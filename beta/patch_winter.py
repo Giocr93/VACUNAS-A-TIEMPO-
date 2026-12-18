@@ -78,5 +78,31 @@ def apply(out,html,replace):
     edit("js/modules/module-98-vat-v2347-consolidated-stability.js",[
       ("if(id==='vaccination'&&navigator.onLine){refreshColdChainAuthoritative(true)", "if(id==='vaccination'&&navigator.onLine&&window.VATCloud?.configured?.()!==false){refreshColdChainAuthoritative(true)"),
     ])
+    # Require a deliberate regimen selection rather than assuming dose by <18/≥18.
+    gate=out/"js/modules/module-72-vat-v1931651-clinical-safety-gate.js"
+    g=gate.read_text("utf-8")
+    start=g.index("function hepBDoseInfo(");end=g.index("\n",start)
+    old=g[start:end]
+    g=replace(g,old,"""function hepBDoseInfo(lot,patient,date,row){if(family(lot?.family||lot?.vaccine)!=='hepatitis-b')return null;const product=hepBProduct(lot),m=ageMonths(patient,date),regimen=row?.row?.querySelector?.('.vat-hepb-regimen')?.value||'';const reject=reason=>({allowed:false,volumeMl:null,mcg:null,units:1,label:'Verificar esquema Hepatitis B',reason});if(m==null)return reject('Confirma la fecha de nacimiento antes de calcular la dosis.');if(m>=132&&!['20','10'].includes(regimen))return reject('Selecciona el esquema indicado: 2 dosis de 20 µg o 3 dosis de 10 µg. Revisa antecedentes y riesgos.');const mcg=m<132?10:Number(regimen);if(product==='PED')return mcg===10?{allowed:true,volumeMl:.5,mcg:10,units:1,label:'0.5 mL = 10 µg · presentación anterior',regimen}:reject('La presentación anterior de 10 µg no corresponde al esquema seleccionado de 20 µg.');if(product!=='20')return reject('Identifica la presentación del lote.');const unit=Number(lot.doseUnitMl||0),half=unit===.5||(!unit&&Number(lot.dosesPerVial)===20);if(!half)return reject('Concilia el lote como equivalentes de 0.5 mL antes de descontar dosis.');return {allowed:true,volumeMl:mcg/20,mcg,units:mcg/10,label:(mcg/20)+' mL = '+mcg+' µg · frasco de 20 µg/mL',regimen};}""")
+    g=g.replace("hepBDoseInfo(lot,patient,row.date)","hepBDoseInfo(lot,patient,row.date,row)")
+    g=replace(g," if(f==='bcg'){"," if(f==='hepatitis-b'&&ageMonths(patient,row.date)<132&&!row.row?.querySelector?.('.vat-hepb-neonatal-review')?.checked)errors.push({code:'HEPB_NEONATAL_REVIEW',message:'Confirma indicación clínica para Hepatitis B monovalente antes de los 11 años (peso, edad gestacional, exposición materna y antecedentes). No aplicar como refuerzo rutinario de hexavalente.'});\n if(f==='bcg'){")
+    g=replace(g,"inventoryUnitsConsumed:plan.result.units||1,vialId:","hepbRegimen:plan.result.hepB?.regimen||undefined,hepbNeonatalReviewed:x.row?.querySelector?.('.vat-hepb-neonatal-review')?.checked||undefined,inventoryUnitsConsumed:plan.result.units||1,vialId:")
+    gate.write_text(g,"utf-8")
+    # Remove the older contradictory age-based hint; the reviewed selector is rendered by BETA UI.
+    oldhb=out/"js/modules/module-39-vat-v19304k-hepb-clinical.js"
+    a=oldhb.read_text("utf-8")
+    a=replace(a,"if(lot&&isHepB(lot)){const r=rule(lot,p&&p.birth,date),d=document.createElement('div');","if(false&&lot&&isHepB(lot)){const r=rule(lot,p&&p.birth,date),d=document.createElement('div');")
+    oldhb.write_text(a,"utf-8")
+    unified=out/"js/modules/module-95-vat-v2340-unified-clinical-capture.js"
+    u=unified.read_text("utf-8")
+    u=replace(u," const w=item.querySelector('.vat-beta-bcg-weight');"," for(const key of ['vat-hepb-regimen','vat-hepb-neonatal-review']){row.querySelectorAll('.'+key).forEach(el=>el.remove());const original=item.querySelector('.'+key);if(original){const copy=original.cloneNode(true);copy.value=original.value;copy.checked=original.checked;row.append(copy);}}\n const w=item.querySelector('.vat-beta-bcg-weight');")
+    unified.write_text(u,"utf-8")
+    quick=out/"js/modules/module-03-vat-v166-script.js"
+    q=quick.read_text("utf-8")
+    q=replace(q,"items=[...basics,...special];","items=[...basics,...special].filter(x=>!(x.vaccine==='Hepatitis B'&&x.dose==='Revisión de esquema'));")
+    quick.write_text(q,"utf-8")
+
     shutil.copyfile(Path("beta/winter-products.js"),out/"beta-winter-products.js")
-    return replace(html,'<script src="beta-clinical-timing.js?v=2"></script>','<script src="beta-winter-products.js?v=2"></script><script src="beta-clinical-timing.js?v=3"></script>')
+    html=replace(html,"beta-clinical-ui.js?v=13","beta-clinical-ui.js?v=14")
+    return replace(html,'<script src="beta-clinical-timing.js?v=2"></script>','<script src="beta-winter-products.js?v=2"></script><script src="beta-clinical-timing.js?v=4"></script>')
+
