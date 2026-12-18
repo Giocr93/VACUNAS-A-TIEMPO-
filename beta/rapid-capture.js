@@ -19,14 +19,24 @@ function provisionalCurp(p,entity,today){
  return initial(first)+internalVowel(first)+initial(second)+initial(given)+p.birth.slice(2).replace(/-/g,"")+(p.sex==="Masculino"?"H":"M")+entity+internalConsonant(first)+internalConsonant(second)+internalConsonant(given)+"??";
 }
 const officialCurpFormat=s=>/^[A-ZÑ]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/.test(s)&&s.slice(11,13)!=="XX"&&Object.hasOwn(birthEntities,s.slice(11,13));
-const match=(p,rows)=>rows.filter(x=>(p.curp&&norm(x.curp)===norm(p.curp))||(p.birth===x.birth&&identity(p)===identity(x)));
+// A candidate is not a verified identity. Never use a provisional CURP as an identifier.
+const official=p=>{const c=norm(p.curp);return officialCurpFormat(c)?c:""};
+const candidateReason=(p,x)=>{
+ const c=official(p),d=official(x),sameCurp=!!c&&c===d;
+ const sameIdentity=!!norm(p.name)&&!!(norm(p.pat)||norm(p.mat))&&identity(p)===identity(x)&&!!p.birth&&p.birth===x.birth;
+ if(sameCurp&&!sameIdentity)return "conflict";
+ if(sameIdentity&&c&&d&&c!==d)return "conflict";
+ if(sameIdentity&&p.sex&&x.sex&&norm(p.sex)!==norm(x.sex))return "conflict";
+ return sameCurp?"curp":sameIdentity?"demographic":"";
+};
+const match=(p,rows)=>rows.filter(x=>candidateReason(p,x));
 function validate(p,today){if(!p.name||(!p.pat&&!p.mat)||!/^\d{4}-\d{2}-\d{2}$/.test(p.birth)||!Number.isFinite(Date.parse(p.birth))||new Date(p.birth).toISOString().slice(0,10)!==p.birth||p.birth>today)return "Revisa nombre, apellidos y nacimiento.";
  if(!["Masculino","Femenino"].includes(p.sex)||!Object.hasOwn(codes,p.healthCoverage))return "Selecciona sexo y derechohabiencia.";
  if(p.curp&&!officialCurpFormat(p.curp))return "Revisa el formato del CURP y la entidad de nacimiento.";
  if(!p.addressStreet||!p.addressNeighborhood||!p.addressExt)return "Completa calle, número (o S/N) y colonia.";
  return "";
 }
-const api={norm,match,validate,codes,coverageForKey,birthEntities,provisionalCurp,officialCurpFormat};root.VATRapid=api;
+const api={norm,match,candidateReason,validate,codes,coverageForKey,birthEntities,provisionalCurp,officialCurpFormat};root.VATRapid=api;
 if(typeof document==="undefined")return;
 const D=()=>root.data||{},get=id=>document.getElementById(id),node=(tag,text)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;return x},today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 let fast=false,lastSaved="",selectedId="",reopen=false;
@@ -145,7 +155,13 @@ function openScreen(){if(!isPatientHome()||get("vatRapidPanel"))return false;
   p.curpProvisional=p.curp;p.curp="";
  }
  const problem=validate(p,today());if(problem){msg.textContent=problem;return}
- const found=match(p,D().patients||[]);if(found.length){changeMode(false);msg.textContent="Posible duplicado. Selecciona el expediente existente o revisa los datos.";results.replaceChildren(...found.map(result));return}
+ const found=match(p,D().patients||[]);if(found.length){
+  if(found.some(x=>candidateReason(p,x)==="conflict")){
+   msg.textContent="Datos de identidad contradictorios. No se guardó ni se vinculó ningún expediente. Verifica el documento oficial y revisa el expediente en Pacientes.";
+   return;
+  }
+  changeMode(false);msg.textContent="Posible duplicado. Confirma la identidad antes de seleccionar el expediente existente.";results.replaceChildren(...found.map(result));return
+ }
  const u=user();Object.assign(p,{id:Date.now(),globalPatientId:root.crypto?.randomUUID?.(),registeredUnitId:u.unitId||"",registeredUnitName:u.unitName||"",registeredById:u.id||u.userId||"",registeredByName:u.name||u.fullName||"",registeredAt:new Date().toISOString(),healthCoverageCode:codes[p.healthCoverage],rapidRegistration:true,whatsappConsent:false,phone:"",guardian:""});
  D().patients.push(p);if(root.save?.()===false){D().patients.pop();msg.textContent="No se guardó el paciente.";return}form.reset();curpNote.hidden=true;age.textContent="";changeMode(false);choose(p);};
  changeMode(false);msg.textContent=lastSaved;box.scrollIntoView?.({block:"start"});return true;
@@ -174,5 +190,6 @@ api.afterSave=(created)=>{if(!fast||!created.length||!created.every(x=>String(x.
 document.addEventListener("change",e=>{if(e.target?.closest?.("#vatV165Suggest,#vatV165Rows,#vatV165Patient")&&get("vatRapidConfirm"))get("vatRapidConfirm").checked=false});
 setInterval(mount,350);document.addEventListener("DOMContentLoaded",mount);
 })(typeof window!=="undefined"?window:globalThis);
+
 
 
