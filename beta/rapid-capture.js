@@ -19,6 +19,25 @@ function provisionalCurp(p,entity,today){
  return initial(first)+internalVowel(first)+initial(second)+initial(given)+p.birth.slice(2).replace(/-/g,"")+(p.sex==="Masculino"?"H":"M")+entity+internalConsonant(first)+internalConsonant(second)+internalConsonant(given)+"??";
 }
 const officialCurpFormat=s=>/^[A-ZÑ]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/.test(s)&&s.slice(11,13)!=="XX"&&Object.hasOwn(birthEntities,s.slice(11,13));
+// Catálogo inicial de la unidad ficticia, según la lista facilitada por Gio.
+const demoUnitId="00000000-0000-4000-8000-000000000002";
+const carranzaCatalog=["Venustiano Carranza","El Manantial","Miguel Alemán","Ampliación Miguel Alemán","Primero de Mayo","Las Vegas","Carranza Primera Sección","Carranza Segunda Sección","Carranza Tercera Sección"];
+const colonyAliases={"VENUSTIANO CARRANZA":["VC","V CARRANZA","B CARRANZA"],"EL MANANTIAL":["MANANTIAL"],"PRIMERO DE MAYO":["1 DE MAYO","1RO DE MAYO"],"CARRANZA PRIMERA SECCION":["CARRANZA 1","CARRANZA 1A"],"CARRANZA SEGUNDA SECCION":["CARRANZA 2","CARRANZA 2A"],"CARRANZA TERCERA SECCION":["CARRANZA 3","CARRANZA 3A"]};
+function neighborhoodCatalog(unitId,byUnit={}){
+ const id=String(unitId||"");
+ const source=id&&Object.hasOwn(byUnit||{},id)&&Array.isArray(byUnit[id])?byUnit[id]:id===demoUnitId?carranzaCatalog:[];
+ const seen=new Set();return source.filter(x=>typeof x==="string").map(x=>x.trim()).filter(x=>{const k=norm(x);if(!k||seen.has(k))return false;seen.add(k);return true});
+}
+const colonyWords=x=>norm(x).replace(/[^A-Z0-9 ]/g," ").split(/ +/).filter(Boolean);
+function neighborhoodMatches(query,catalog){
+ const q=colonyWords(query),compact=q.join("");
+ if(!q.length)return catalog.slice();
+ return catalog.filter(name=>[name,...(colonyAliases[norm(name)]||[])].some(candidate=>{
+  const tokens=colonyWords(candidate),initials=tokens.map(x=>x[0]).join("");
+  return tokens.join("").startsWith(compact)||initials.startsWith(compact)||q.every(word=>tokens.some(token=>token.startsWith(word)));
+ }));
+}
+const normalizeNeighborhood=(value,catalog)=>catalog.find(name=>norm(name)===norm(value))||String(value||"").trim();
 // A candidate is not a verified identity. Never use a provisional CURP as an identifier.
 const official=p=>{const c=norm(p.curp);return officialCurpFormat(c)?c:""};
 const candidateReason=(p,x)=>{
@@ -36,12 +55,44 @@ function validate(p,today){if(!p.name||(!p.pat&&!p.mat)||!/^\d{4}-\d{2}-\d{2}$/.
  if(!p.addressStreet||!p.addressNeighborhood||!p.addressExt)return "Completa calle, número (o S/N) y colonia.";
  return "";
 }
-const api={norm,match,candidateReason,validate,codes,coverageForKey,birthEntities,provisionalCurp,officialCurpFormat};root.VATRapid=api;
+const api={norm,match,candidateReason,validate,codes,coverageForKey,birthEntities,provisionalCurp,officialCurpFormat,neighborhoodCatalog,neighborhoodMatches,normalizeNeighborhood};root.VATRapid=api;
 if(typeof document==="undefined")return;
 const D=()=>root.data||{},get=id=>document.getElementById(id),node=(tag,text)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;return x},today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 let fast=false,lastSaved="",selectedId="",reopen=false;
 const user=()=>root.getCurrentUser?.()||root.currentUser||root.VATIdentity?.current?.()||{};
 const button=(text,click,cls="btn secondary")=>{const b=node("button",text);b.type="button";b.className=cls;b.onclick=click;return b};
+const activeNeighborhoodCatalog=()=>{const u=user();return neighborhoodCatalog(u.unitId||u.unit_id,D().rapidNeighborhoodCatalogByUnit)};
+function neighborhoodField(wrap,caption,input){
+ input.id="vatRapidNeighborhood";caption.htmlFor=input.id;input.placeholder="Escribe o elige una colonia";input.setAttribute("role","combobox");input.setAttribute("aria-autocomplete","list");input.setAttribute("aria-expanded","false");input.setAttribute("aria-controls","vatRapidNeighborhoodOptions");
+ wrap.classList.add("vr-neighborhood");
+ const controls=node("div");controls.className="vr-neighborhood-controls";
+ const list=node("div");list.id="vatRapidNeighborhoodOptions";list.className="vr-neighborhood-options";list.setAttribute("role","listbox");list.setAttribute("aria-label","Colonias de la unidad");list.hidden=true;
+ let suggestions=[],active=-1;
+ const toggle=button("▾",()=>{if(!list.hidden){close();return}input.focus();show(true)},"btn secondary vr-neighborhood-toggle");toggle.setAttribute("aria-label","Mostrar colonias");toggle.setAttribute("aria-controls",list.id);toggle.setAttribute("aria-expanded","false");
+ const close=()=>{list.hidden=true;active=-1;input.setAttribute("aria-expanded","false");toggle.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant")};
+ const select=(name)=>{input.value=name;close();input.focus();close()};
+ function setActive(i){
+  active=i;const children=[...list.querySelectorAll('[role="option"]')];children.forEach((opt,j)=>opt.setAttribute("aria-selected",String(j===i)));
+  if(children[i]){input.setAttribute("aria-activedescendant",children[i].id);children[i].scrollIntoView?.({block:"nearest"})}else input.removeAttribute("aria-activedescendant");
+ }
+ function show(all=false){
+  suggestions=neighborhoodMatches(all?"":input.value,activeNeighborhoodCatalog());active=-1;
+  list.replaceChildren();input.removeAttribute("aria-activedescendant");
+  if(!suggestions.length){const note=node("div",activeNeighborhoodCatalog().length?"Sin coincidencias. Puedes escribir cualquier colonia.":"No hay colonias configuradas. Puedes escribir la colonia.");note.className="vr-neighborhood-empty";list.append(note)}
+  suggestions.forEach((name,i)=>{const opt=node("div",name);opt.id=list.id+"-"+i;opt.setAttribute("role","option");opt.setAttribute("aria-selected","false");opt.className="vr-neighborhood-option";opt.addEventListener("mousedown",e=>e.preventDefault());opt.addEventListener("click",()=>select(name));list.append(opt)});
+  list.hidden=false;input.setAttribute("aria-expanded","true");toggle.setAttribute("aria-expanded","true");
+ }
+ input.addEventListener("input",()=>show());input.addEventListener("focus",()=>show());
+ input.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){if(!list.hidden){e.preventDefault();close()}return}
+  if(e.key==="Tab"){close();return}
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(list.hidden)show();if(suggestions.length)setActive(active<0?(e.key==="ArrowDown"?0:suggestions.length-1):(active+(e.key==="ArrowDown"?1:-1)+suggestions.length)%suggestions.length);return}
+  if(e.key==="Enter"&&!list.hidden&&active>=0){e.preventDefault();select(suggestions[active])}
+ });
+ wrap.addEventListener("focusout",e=>{if(!wrap.contains(e.relatedTarget))close()});
+ // The value remains free text. No automatic learning of spelling variants.
+ controls.append(input,toggle);wrap.append(caption,controls,list);return close;
+}
 function rapidHeading(tag,label){const h=node(tag),bolt=node("span","⚡");bolt.className="vat-rapid-lightning";bolt.setAttribute("aria-hidden","true");h.append(bolt,document.createTextNode(label));return h}
 const fields=[["pat","Apellido paterno"],["mat","Apellido materno"],["name","Nombre(s)"],["birth","Fecha de nacimiento","date"],["sex","Sexo",["Masculino","Femenino"]],["healthCoverage","Derechohabiencia",Object.keys(codes)],["curp","CURP (si se conoce)"],["addressStreet","Calle"],["addressExt","Número (o S/N)"],["addressNeighborhood","Colonia"]];
 function style(){if(get("vatRapidStyles"))return;const css=node("style");css.id="vatRapidStyles";css.textContent=`
@@ -61,6 +112,14 @@ function style(){if(get("vatRapidStyles"))return;const css=node("style");css.id=
 #vatRapidPanel .vr-result-row .vr-result{flex:1;min-width:180px}
 #vatRapidPanel .vr-curp-editor{width:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #vatRapidPanel .vr-curp-editor input{flex:1;min-width:150px}
+#vatRapidPanel .vr-neighborhood{position:relative}
+#vatRapidPanel .vr-neighborhood-controls{display:flex;gap:4px;min-width:0}
+#vatRapidPanel .vr-neighborhood-controls input{flex:1;min-width:0}
+#vatRapidPanel .vr-neighborhood-toggle{height:44px;min-width:40px;flex:0 0 40px;border-radius:10px;padding:0;font-size:17px}
+#vatRapidPanel .vr-neighborhood-options{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid #c9d9e2;border-radius:10px;box-shadow:0 6px 20px #12394b22;z-index:20;max-height:210px;overflow-y:auto;overscroll-behavior:contain}
+#vatRapidPanel .vr-neighborhood-option{padding:10px 12px;line-height:1.3;color:#18394b;font-weight:400;cursor:pointer}
+#vatRapidPanel .vr-neighborhood-option:hover,#vatRapidPanel .vr-neighborhood-option[aria-selected="true"]{background:#e8f4fa;color:#125475}
+#vatRapidPanel .vr-neighborhood-empty{padding:10px 12px;color:#536d7c;font-weight:400;font-size:12px}
 #vatRapidPanel .vr-search{width:100%;margin:0 0 10px}
 #vatRapidPanel .vr-results{display:grid;gap:7px;margin-top:10px}
 #vatRapidPanel .vr-result{text-align:left;white-space:normal;min-height:42px;padding:10px 12px;border-radius:10px}
@@ -89,11 +148,11 @@ function openScreen(){if(!isPatientHome()||get("vatRapidPanel"))return false;
  const searchTab=button("Buscar paciente",()=>changeMode(false)),newTab=button("+ Paciente nuevo",()=>changeMode(true));tabs.append(searchTab,newTab);box.append(tabs,searchPane,form,msg);
  function grid(){const g=node("div");g.className="vr-grid";return g}
  const identityGrid=grid(),addressGrid=grid();form.append(node("h3","Datos del paciente"),identityGrid,node("h3","Domicilio"),addressGrid);
- let entitySelector,curpNote;
+ let entitySelector,curpNote,closeNeighborhood=()=>{};
  function formData(){return Object.fromEntries(fields.map(([id])=>[id,String(form.elements[id].value||"").trim()]))}
  for(const [id,label,type] of fields){
-  const wrap=node(id==="curp"?"div":"label");wrap.className="vr-field";
-  const caption=node(id==="curp"?"label":"span",label),input=node(Array.isArray(type)?"select":"input");input.name=id;input.autocomplete="off";
+  const wrap=node(["curp","addressNeighborhood"].includes(id)?"div":"label");wrap.className="vr-field";
+  const caption=node(["curp","addressNeighborhood"].includes(id)?"label":"span",label),input=node(Array.isArray(type)?"select":"input");input.name=id;input.autocomplete="off";
   if(Array.isArray(type)){input.append(new Option("Seleccionar",""));type.forEach(x=>input.append(new Option(id==="healthCoverage"?codes[x]+" · "+x:x,x)))}
   else input.type=type||"text";
   if(id==="birth")input.max=today();
@@ -115,7 +174,7 @@ function openScreen(){if(!isPatientHome()||get("vatRapidPanel"))return false;
    curpNote=node("small","Provisional · ?? pendientes de confirmar. Si conoces el estado de nacimiento, selecciónalo; XX no es una entidad oficial.");curpNote.className="vr-curp-note";curpNote.hidden=true;
    wrap.append(curpNote);
    input.addEventListener("input",()=>{input.value=input.value.toUpperCase();curpNote.hidden=!input.value.endsWith("??")});
-  }else wrap.append(caption,input);
+  }else if(id==="addressNeighborhood")closeNeighborhood=neighborhoodField(wrap,caption,input);else wrap.append(caption,input);
   (id.startsWith("address")?addressGrid:identityGrid).append(wrap);
   if(id==="birth"){
    const birthWrap=node("label");birthWrap.className="vr-field";
@@ -126,7 +185,7 @@ function openScreen(){if(!isPatientHome()||get("vatRapidPanel"))return false;
  }
  const age=node("small");age.setAttribute("aria-live","polite");form.elements.birth.oninput=()=>{const b=form.elements.birth.value,t=today();if(b&&b<=t){let m=(+t.slice(0,4)-+b.slice(0,4))*12+(+t.slice(5,7)-+b.slice(5,7))-(t.slice(8)<b.slice(8)?1:0);age.textContent="Edad: "+(m<12?m+" meses":Math.floor(m/12)+" años, "+m%12+" meses")}else age.textContent=""};
  const actions=node("div");actions.className="vr-actions";const create=node("button","Guardar y seleccionar vacunas");create.type="submit";create.className="btn primary";actions.append(age,create);form.append(actions);
- function changeMode(isNew){form.hidden=!isNew;searchPane.hidden=isNew;searchTab.className="btn "+(isNew?"secondary":"primary");newTab.className="btn "+(isNew?"primary":"secondary");searchTab.setAttribute("aria-pressed",String(!isNew));newTab.setAttribute("aria-pressed",String(isNew));msg.textContent="";(isNew?form.elements.pat:search).focus()}
+ function changeMode(isNew){closeNeighborhood();form.hidden=!isNew;searchPane.hidden=isNew;searchTab.className="btn "+(isNew?"secondary":"primary");newTab.className="btn "+(isNew?"primary":"secondary");searchTab.setAttribute("aria-pressed",String(!isNew));newTab.setAttribute("aria-pressed",String(isNew));msg.textContent="";(isNew?form.elements.pat:search).focus()}
  function choose(p){if(typeof root.vatOpenVaccinationFor!=="function"){msg.textContent="No se pudo abrir el registro de vacunas.";return false}fast=true;selectedId=String(p.id);root.vatOpenVaccinationFor(p.id);msg.textContent="Abriendo registro de vacunas…";return true}
  function result(p){
   const row=node("div");row.className="vr-result-row";
@@ -149,7 +208,7 @@ function openScreen(){if(!isPatientHome()||get("vatRapidPanel"))return false;
   return row;
  }
  search.oninput=()=>{results.replaceChildren();const q=norm(search.value);if(q.length<2)return;const hits=(D().patients||[]).filter(p=>q.split(" ").every(w=>norm([p.pat,p.mat,p.name,p.curp||p.curpProvisional].join(" ")).includes(w)));hits.slice(0,15).forEach(p=>results.append(result(p)));if(!hits.length)results.append(node("p","Sin coincidencias. Si es nuevo, utiliza + Paciente nuevo."));else if(hits.length>15)results.append(node("small","Escribe más datos para acotar la búsqueda."))};
- form.onsubmit=e=>{e.preventDefault();const p=formData();p.curp=norm(p.curp);if(entitySelector.value!=="XX")p.birthEntityCode=entitySelector.value;
+ form.onsubmit=e=>{e.preventDefault();const p=formData();p.addressNeighborhood=normalizeNeighborhood(p.addressNeighborhood,activeNeighborhoodCatalog());p.curp=norm(p.curp);if(entitySelector.value!=="XX")p.birthEntityCode=entitySelector.value;
  if(p.curp.endsWith("??")){
   if(p.curp!==provisionalCurp(p,entitySelector.value,today())){msg.textContent="Los datos cambiaron. Vuelve a generar el CURP provisional.";return}
   p.curpProvisional=p.curp;p.curp="";
@@ -163,7 +222,7 @@ function openScreen(){if(!isPatientHome()||get("vatRapidPanel"))return false;
   changeMode(false);msg.textContent="Posible duplicado. Confirma la identidad antes de seleccionar el expediente existente.";results.replaceChildren(...found.map(result));return
  }
  const u=user();Object.assign(p,{id:Date.now(),globalPatientId:root.crypto?.randomUUID?.(),registeredUnitId:u.unitId||"",registeredUnitName:u.unitName||"",registeredById:u.id||u.userId||"",registeredByName:u.name||u.fullName||"",registeredAt:new Date().toISOString(),healthCoverageCode:codes[p.healthCoverage],rapidRegistration:true,whatsappConsent:false,phone:"",guardian:""});
- D().patients.push(p);if(root.save?.()===false){D().patients.pop();msg.textContent="No se guardó el paciente.";return}form.reset();curpNote.hidden=true;age.textContent="";changeMode(false);choose(p);};
+ D().patients.push(p);if(root.save?.()===false){D().patients.pop();msg.textContent="No se guardó el paciente.";return}form.reset();closeNeighborhood();curpNote.hidden=true;age.textContent="";changeMode(false);choose(p);};
  changeMode(false);msg.textContent=lastSaved;box.scrollIntoView?.({block:"start"});return true;
 }
 function mount(){style();const v=get("view");if(!v)return;const panel=get("vatRapidPanel");
