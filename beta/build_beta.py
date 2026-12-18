@@ -227,7 +227,7 @@ from patch_winter import apply as apply_winter
 html=apply_winter(OUT,html,replace_once)
 # Rapid capture and daily print pagination on the isolated BETA only.
 shutil.copyfile(Path("beta/rapid-capture.js"),OUT/"beta-rapid-capture.js")
-html=replace_once(html,"</body>",'<script src="beta-rapid-capture.js?v=3"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-rapid-capture.js?v=4"></script></body>')
 g=gate_path.read_text("utf-8")
 g=replace_once(g," const rows=typeof window.vatV165Collect", """ if(window.VATRapid?.active()&&!window.VATRapid.confirmed()){msg.textContent='Confirma la revisión y las dosis efectivamente aplicadas en Atención rápida.';return}
  const rows=typeof window.vatV165Collect""")
@@ -279,11 +279,12 @@ r=replace_once(r,"function dailyAudit(d=dateSel()){","function dailyAudit(d=date
 r=replace_once(r,"Vista fiel de las plantillas oficiales. La aplicación solo escribe sobre los espacios correspondientes.","Vista preliminar. Descarga el Excel BETA y verifica la hoja de conciliación antes de imprimir.")
 for script in ("rda-model","rda-xlsx"):
  shutil.copyfile(Path("beta/"+script+".js"),OUT/("beta-"+script+".js"))
- html=replace_once(html,"</body>",'<script src="beta-'+script+'.js?v=1"></script></body>')
+ html=replace_once(html,"</body>",'<script src="beta-'+script+'.js?v=2"></script></body>')
 report.write_text(r,"utf-8")
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
 assert "vatDemoEnter" in (OUT/AUTH).read_text("utf-8")
 print("Isolated static BETA assembled; browser functional validation still required.")
+
 
