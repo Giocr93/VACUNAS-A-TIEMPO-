@@ -61,9 +61,11 @@ function plan(rows,patients,day){const groups={"1a":new Map(),"1b":new Map(),"1c
   else if(cm.notInTemplate)entry.cn=cm.reason;else entry.issues.push(cm.reason);
   const t=map06(v,p,a);if(t&&t.row){if(t.col==="Y")entry.issues.push("06-P: total del grupo; revisar desglose de casillas.");const k=key(t.sheet,t.col+t.row);totals[k]=(totals[k]||0)+1;entry.form06=k}else entry.issues.push("06-P: clasificación no inequívoca");
   if(!p.healthCoverageCode)entry.issues.push("Derechohabiencia sin código");
+  if(!p.curp&&p.curpProvisional)entry.issues.push("CURP provisional pendiente de confirmar; campo CURP sin dato oficial");
   detail.push(entry);
  }
  return {groups,detail,totals,day};
 }
 root.VATRDAmodel={norm,age,family,dose,group,mapCenso,map06,meta,plan,col,colNum,dates};
 })(typeof window!=="undefined"?window:globalThis);
+
