@@ -4,7 +4,7 @@ const norm=x=>String(x??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLo
 const date=x=>new Date(x+"T12:00:00Z"), iso=d=>d.toISOString().slice(0,10), add=(x,n)=>iso(new Date(date(x).getTime()+n*86400000)), max=(...a)=>a.filter(Boolean).sort().at(-1)||"";
 function month(x,n){const d=date(x),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const end=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,end));return iso(d)}
 const fam=x=>/covid|sars[ -]*cov[ -]*2|spikevax|comirnaty/.test(norm(x))?"covid":/hexavalente/.test(norm(x))?"hex":/rotavirus/.test(norm(x))?"rota":/neumoc/.test(norm(x))?"neumo":/influenza/.test(norm(x))?"flu":"";
-const dn=x=>/refuerzo/.test(norm(x))?4:/primera|1[ªa]|\b1 dosis/.test(norm(x))?1:/segunda|2[ªa]|\b2 dosis/.test(norm(x))?2:/tercera|3[ªa]|\b3 dosis/.test(norm(x))?3:0;
+const dn=x=>/refuerzo/.test(norm(x))?4:/primera|1(?:ª|ra|a)|\b1(?: dosis|$)/.test(norm(x))?1:/segunda|2(?:ª|da|a)|\b2(?: dosis|$)/.test(norm(x))?2:/tercera|3(?:ª|ra|a)|\b3(?: dosis|$)/.test(norm(x))?3:0;
 const valid=(p,on)=> (Array.isArray(p.__portalVaccinations)?p.__portalVaccinations:(window.data?.vaccinations||[]).filter(v=>String(v.patientId)===String(p.id))).filter(v=>v.date&&v.date>=p.birth&&v.date<=on&&(!v.expiry||v.expiry>=v.date)&&v.clinicalSafety?.status!=="REVIEW_REQUIRED"&&!v.deleted&&!v._deleted);
 const RISK=["Diabetes mellitus en descontrol","Enfermedad pulmonar crónica","Cardiopatía","Inmunodeficiencia o inmunosupresión","Enfermedad renal crónica","Obesidad mórbida","Embarazo","Personal de salud","Otro grupo reconocido por lineamientos"];
 const MOTIVES=["Contingencia sanitaria","Brote confirmado","Estrategia intensiva autorizada","Indicación clínica conforme a lineamientos"];
@@ -54,8 +54,42 @@ function covid(p,on,apps=valid(p,on),group=""){
  const reason=complete?"Ya recibió una dosis esta temporada.":missing?(child?"Esquema completo. Sin refuerzo anual en menores sanos. Valorar solo con comorbilidad.":"Confirmar grupo de riesgo antes de aplicar."):(primary?"Esquema primario de 6 a 59 meses.":senior?"60 años o más.":group);
  return [{id:"vat_covid_2026",aliases:["covid","covid 19","sars cov 2"],vaccine:"COVID-19",dose:primary?(last?"Segunda":"Primera"):last?"Refuerzo":"Única",kind:"seasonal",group:"Temporada 2026–2027",status,choices,label:complete?"Registrada en temporada":status==="upcoming"?"Esperar intervalo":missing?"Valorar riesgo":"Aplicar hoy / pendiente",minimumDate:minimum,targetDate:minimum,minimumReason:why+" Cuadro 5, campaña 2026–2027.",reason,action:complete?"Sin acción":reason+" "+why,application:complete?last:null}];
 }
-function transform(base,p,on){if(!p?.birth||!base?.age||!base?.items)return base;const apps=valid(p,on);const items=base.items.filter(i=>fam(i.vaccine)!=="flu"&&fam(i.vaccine)!=="covid").map(i=>timing(p,i,on,apps)).concat(influenza(p,on,apps),covid(p,on,apps));const counts={complete:0,due:0,upcoming:0,future:0,special:0,outOfTime:0};for(const i of items){const k=i.status==="out_of_time"?"outOfTime":i.status;if(k in counts)counts[k]++}const progressTotal=items.filter(i=>i.status!=="future").length;return {...base,items,counts,level:counts.due>=4?"Rezago importante":counts.due?"Pendiente":counts.special?"Requiere valoración":counts.upcoming?"Próxima dosis":"Al corriente",className:counts.due>=4?"danger":counts.due||counts.special||counts.upcoming?"warn":"",progressTotal,progressPercent:progressTotal?Math.round(counts.complete/progressTotal*100):0,nextDose:items.filter(i=>["due","special","upcoming"].includes(i.status)).sort((a,b)=>(a.minimumDate||"9999").localeCompare(b.minimumDate||"9999"))[0]||null};}
-window.VATBetaTiming={covid,timing,influenza,transform,valid,season,risk,RISK,MOTIVES,month,add,fam,dn};
+// PVU 2026 pp. 37, 44; PRONAM Vacunación a lo largo de la vida, tabla Hepatitis B.
+const hbFamily=x=>/hepatitis[ -]*b|\bhep[ -]*b\b|\bhepb\b|\bhb\b/.test(norm(x))&&!/hexavalente|pentavalente/.test(norm(x));
+const zero=x=>/dosis[ -]*(cero|0)\b|^0$/.test(norm(x));
+function hepatitis(p,on,apps,old){
+ const mono=apps.filter(v=>hbFamily(v.vaccine)&&!zero(v.dose)).sort((a,b)=>a.date.localeCompare(b.date));
+ const zeroRecord=apps.some(v=>hbFamily(v.vaccine)&&zero(v.dose));
+ const birth=mono.find(v=>v.date<=add(p.birth,7));
+ const child=on<month(p.birth,120), first=old.find(i=>i.id==="hb_1");
+ if(child){
+  if(!first)return [];
+  const x={...first,application:null,ageAtApplication:null};
+  if(zeroRecord||mono.some(v=>v.date>add(p.birth,7)&&v.date<=add(p.birth,56)))return [{...x,status:"special",label:"Revisar antecedente neonatal",reason:"Existe una dosis cero o una aplicación neonatal fuera de la ventana habitual. Requiere revisión del antecedente.",action:"Verificar peso al nacer, edad gestacional, exposición materna y protocolo neonatal; no programar una dosis adicional automática."}];
+  if(birth)return [{...x,status:"complete",label:"Dosis neonatal registrada",application:birth,reason:"Dosis documentada en la ventana neonatal.",action:"Continuar hexavalente según esquema."}];
+  if(on<=add(p.birth,7))return [{...x,status:"special",label:"Verificar criterio neonatal",reason:"Dosis al nacimiento: ventana habitual de primeras 24 horas, extemporánea hasta siete días.",action:"Confirmar estabilidad clínica, peso, edad gestacional y antecedente materno antes de aplicar."}];
+  if(on<=add(p.birth,56))return [{...x,status:"special",label:"Fuera de ventana habitual · valorar excepción",reason:"No se documentó dosis neonatal. PVU contempla vacunación a las 6–8 semanas para <29 semanas de gestación o <1,500 g.",action:"No aplicar automáticamente; confirmar criterios neonatales. Continuar hexavalente según edad."}];
+  return [{...x,status:"out_of_time",label:"Ventana neonatal cerrada",reason:"Sin dosis neonatal documentada; la hexavalente aporta hepatitis B.",action:"Continuar esquema de hexavalente. Revisar antecedentes especiales si corresponde."}];
+ }
+ const x={id:"vat_hb_review",aliases:["hepatitis b","hep b","hepb"],vaccine:"Hepatitis B",dose:"Revisión de esquema",kind:"special",group:"Hepatitis B",application:null};
+ // Only unambiguous numbered primary hexavalent doses, with valid spacing, are
+ // used to establish an infant series. No inference from year of birth or dose duplicates.
+ const hex=apps.filter(v=>fam(v.vaccine)==="hex"&&v.date<month(p.birth,60)).sort((a,b)=>a.date.localeCompare(b.date));
+ const h1=hex.find(v=>dn(v.dose)===1&&v.date>=add(p.birth,42));
+ const h2=h1&&hex.find(v=>dn(v.dose)===2&&v.date>=add(h1.date,28));
+ const h3=h2&&hex.find(v=>dn(v.dose)===3&&v.date>=add(h2.date,28));
+ if(h3)return [{...x,dose:"Esquema primario documentado",status:"complete",label:"Componente HB cubierto por hexavalente",reason:"Tres dosis primarias documentadas de hexavalente antes de los cinco años.",action:"No sugerir hepatitis B monovalente de rutina; valorar indicaciones especiales."}];
+ const adult=mono.filter(v=>v.date>=month(p.birth,132));
+ const dose20=adult.filter(v=>Number(v.antigenMcg)===20),dose10=adult.filter(v=>Number(v.antigenMcg)===10);
+ const two=dose20.some((a,i)=>dose20.slice(i+1).some(b=>b.date>=add(a.date,28)));
+ const three=dose10.some((a,i)=>dose10.slice(i+1).some((b,j,rest)=>b.date>=add(a.date,28)&&rest.slice(j+1).some(c=>c.date>=add(b.date,28)&&c.date>=month(a.date,6))));
+ if(two||three)return [{...x,dose:"Esquema documentado",status:"complete",label:"Esquema monovalente documentado",reason:two?"Dos dosis documentadas de 20 µg a partir de los 11 años, separadas al menos cuatro semanas.":"Tres dosis documentadas de 10 µg conforme al esquema 0, 1 y 6 meses.",action:"No sugerir dosis de rutina; valorar indicaciones especiales."}];
+ if(on<month(p.birth,132))return [{...x,status:"future",label:"Revisión a partir de 11 años",minimumDate:month(p.birth,132),reason:"No asumir esquema por año de nacimiento.",action:"Revisar cartilla y antecedentes."}];
+ return [{...x,status:"special",label:"Confirmar esquema y antecedentes",reason:"No se pudo confirmar automáticamente un esquema válido de hepatitis B o hexavalente. No equivale a ausencia de vacunación.",action:"Revisar cartilla y riesgo. Si corresponde iniciar/completar, PVU 2026 contempla 2 dosis de 20 µg (intervalo mínimo 4 semanas) o 3 de 10 µg (0, 1 y 6 meses); confirmar producto y dosis antes de capturar."}];
+}
+function transform(base,p,on){if(!p?.birth||!base?.age||!base?.items)return base;const apps=valid(p,on);const items=base.items.filter(i=>fam(i.vaccine)!=="flu"&&fam(i.vaccine)!=="covid"&&!hbFamily(i.vaccine)).map(i=>timing(p,i,on,apps)).concat(hepatitis(p,on,apps,base.items),influenza(p,on,apps),covid(p,on,apps));const counts={complete:0,due:0,upcoming:0,future:0,special:0,outOfTime:0};for(const i of items){const k=i.status==="out_of_time"?"outOfTime":i.status;if(k in counts)counts[k]++}const progressTotal=items.filter(i=>i.status!=="future").length;return {...base,items,counts,level:counts.due>=4?"Rezago importante":counts.due?"Pendiente":counts.special?"Requiere valoración":counts.upcoming?"Próxima dosis":"Al corriente",className:counts.due>=4?"danger":counts.due||counts.special||counts.upcoming?"warn":"",progressTotal,progressPercent:progressTotal?Math.round(counts.complete/progressTotal*100):0,nextDose:items.filter(i=>["due","special","upcoming"].includes(i.status)).sort((a,b)=>(a.minimumDate||"9999").localeCompare(b.minimumDate||"9999"))[0]||null};}
+window.VATBetaTiming={hepatitis,covid,timing,influenza,transform,valid,season,risk,RISK,MOTIVES,month,add,fam,dn};
 const original=window.vatEngineEvaluate;
 if(typeof original==="function"){window.vatEngineEvaluate=function(p,on=window.isoToday()){const base=original.call(this,p,on);try{return transform(base,p,on)}catch(e){console.warn("BETA: evaluación complementaria no disponible",e);return base}}}
 })();
+
