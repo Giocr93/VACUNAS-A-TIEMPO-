@@ -303,6 +303,17 @@ for script in ("rda-model","rda-xlsx"):
  shutil.copyfile(Path("beta/"+script+".js"),OUT/("beta-"+script+".js"))
  html=replace_once(html,"</body>",'<script src="beta-'+script+'.js?v=2"></script></body>')
 report.write_text(r,"utf-8")
+# Lifetime vaccination history: read date-partitioned records without copying or deleting them.
+shutil.copyfile(Path("beta/history.js"),OUT/"beta-history.js")
+html=replace_once(html,"</body>",'<script src="beta-history.js?v=1"></script></body>')
+hist_gate=OUT/"js/modules/module-72-vat-v1931651-clinical-safety-gate.js"
+hg=hist_gate.read_text("utf-8")
+hg=replace_once(hg," if(row.mode!=='current'){",""" if(row.mode!=='current'){
+  if(row.date>today())errors.push({code:'HISTORY_FUTURE_DATE',message:'Un antecedente no puede tener una fecha posterior a hoy.'});
+  const meta=row.row?.dataset;if(meta?.vatHistoryStart&&(String(patient.id)!==meta.vatHistoryPatient||row.date<meta.vatHistoryStart||row.date>=meta.vatHistoryEnd))errors.push({code:'HISTORY_STAGE_RANGE',message:'Verifica el paciente y la fecha real dentro de la etapa histórica elegida.'});""")
+hg=replace_once(hg," if(row.mode!=='current'){"," if(row.mode==='current'&&row.row?.dataset?.vatHistoryStart)errors.push({code:'HISTORY_MODE',message:'Esta fila se abrió como antecedente; no puede registrarse como aplicación actual.'});\n if(row.mode!=='current'){")
+hg=replace_once(hg,"return{ok:true,errors,warnings,vial:null};","return{ok:errors.length===0,errors,warnings,vial:null};")
+hist_gate.write_text(hg,"utf-8")
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
