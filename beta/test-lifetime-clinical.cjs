@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const ctx={console,document:{addEventListener(){}}};ctx.window=ctx;vm.createContext(ctx);
+for(const f of ['beta-historical-clinical.js','beta-lifetime-clinical.js','beta-history.js'])vm.runInContext(fs.readFileSync('beta-dist/'+f,'utf8'),ctx);
+const L=ctx.VATBetaLifetimeClinical,H=ctx.VATBetaHistory;
+const p={birth:'1980-01-01'},on='2026-12-20',v=(vaccine,date,dose,extra={})=>({vaccine,date,dose,...extra});
+const apps=[v('SR','2000-01-01','Primera'),v('SR','2000-02-01','Segunda'),v('Td','2000-01-01','Primera'),v('Td','2000-02-01','Segunda'),v('Td','2001-01-01','Tercera'),v('Hepatitis B','2000-01-01','Primera',{antigenMcg:20}),v('Hepatitis B','2000-02-01','Segunda',{antigenMcg:20}),v('VPH','2000-03-01','Primera',{clinicalSafety:{status:'REVIEW_REQUIRED'}})];
+const before=JSON.stringify(apps);
+const e=L.evaluate(p,apps,on,H.stages(p.birth,on));
+assert.equal(e.child.supported,false);assert.equal(e.child.percentage,null);
+assert.equal(e.stageReports.length,3);assert.equal(e.stageReports[2].excluded,1);
+assert.ok(e.primary.every(g=>g.verified));assert.ok(e.stageReports[1].continuity.every(g=>!g.verified));
+assert.ok(e.current.some(g=>g.label==='SR'));assert.ok(e.current.some(g=>g.label==='VPH'&&g.detail.includes('criterios específicos')));
+assert.equal(L.evidence(p,apps.map(a=>a.vaccine==='SR'?{...a,dose:'Primera'}:a),on).coverage.sr,false);
+assert.equal(L.evidence(p,apps.map(a=>a.vaccine==='Hepatitis B'?{...a,antigenMcg:undefined}:a),on).coverage.hb,false);
+const older={birth:'1950-01-01'},o=L.evaluate(older,[],on,H.stages(older.birth,on));assert.equal(o.stageReports.length,4);assert.ok(o.primary.every(g=>g.status==='sin antecedente'));assert.ok(o.current.some(g=>g.label==='Neumococo'));assert.ok(!o.current.some(g=>g.label==='SR'));
+assert.equal(JSON.stringify(apps),before);
+console.log('PASS: evaluación longitudinal, corte por transición, evidencia documentada sin duplicados, exclusión de alertas, edad/riesgo, sin cambios de registros');
