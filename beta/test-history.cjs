@@ -4,7 +4,7 @@ const v=(id,date,vaccine,more={})=>({id,date,vaccine,patientId:42,dose:'Primera'
 const apps=[v(1,'2017-02-18','Pentavalente acelular'),v(2,'2016-12-18','Hepatitis B'),v(3,'2026-12-17','SRP'),v(4,'2026-12-18','Td'),v(5,'2026-12-19','VPH'),v(6,'2018-02-18','Rotavirus',{patientId:99,patient:'Bruno DEMO'}),v(7,'2017-03-01','BCG',{patientId:'gref-can-42'}),v(8,'2017-05-01','Neumocócica conjugada',{deleted:true}),v(9,'2019-04-01','DPT',{expiry:'2019-01-01'}),v(10,'2025-03-01','Influenza',{clinicalSafety:{status:'REVIEW_REQUIRED'}})];
 const callbacks={};
 const ctx={console,Date,isoToday:()=>'2026-12-18',data:{patients:[p],vaccinations:apps},document:{addEventListener:(n,fn)=>callbacks[n]=fn},vatIntelligentCard:q=>'NATIVE:'+JSON.stringify(q.__portalVaccinations.map(x=>x.id))};
-ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync('beta-dist/beta-history.js','utf8'),ctx);
+ctx.window=ctx;vm.createContext(ctx);for(const f of ['beta-historical-clinical.js','beta-lifetime-clinical.js','beta-history.js'])vm.runInContext(fs.readFileSync('beta-dist/'+f,'utf8'),ctx);
 const H=ctx.VATBetaHistory;const s=H.stages(p.birth,'2026-12-18'),r=H.records(p,'2026-12-18');
 assert.equal(s.length,2);assert.equal(s[0].active,false);assert.equal(s[1].active,true);
 assert.deepEqual(Array.from(H.inStage(r,s[0]),x=>x.id),[2,1,7,9,10,3]);
@@ -16,9 +16,9 @@ assert.equal(H.childhoodSummary([v(11,'2017-02-18','Pentavalente acelular')]).gr
 assert.equal(H.childhoodSummary([v(11,'2017-02-18','Hexavalente acelular')]).groups.find(g=>g.id==='hb').count,1);
 assert.equal(H.childhoodSummary([]).percentage,0);
 const before=JSON.stringify(apps);
-const active=ctx.vatIntelligentCard(p);assert.ok(active.includes('NATIVE:[4]'));assert.ok(active.includes('4 de 7 grupos'));assert.ok(active.includes('Sin dictamen profesional'));
+const active=ctx.vatIntelligentCard(p);assert.ok(active.includes('NATIVE:[4]'));assert.ok(active.includes('Historial de vacunación'));assert.ok(active.includes('Evaluación integral'));for(const klass of ['vat-history-panel','vat-integral-panel'])assert.ok(!active.match(new RegExp('<details class="'+klass+'"[^>]*>'))[0].includes(' open'));assert.ok(active.includes('Sin dictamen profesional'));
 const root={dataset:{patientId:'42'},outerHTML:''},btn={dataset:{vatHistoryStage:'child'},closest:()=>root};
-callbacks.click({target:{closest:()=>btn}});assert.ok(root.outerHTML.includes('Cartilla histórica reconstruida'));assert.ok(root.outerHTML.includes('Pentavalente acelular'));assert.ok(root.outerHTML.includes('2016-12-18'));assert.ok(!root.outerHTML.includes('Bruno DEMO'));assert.ok(root.outerHTML.includes('No equivale a porcentaje de dosis'));
+callbacks.click({target:{closest:()=>btn}});assert.ok(root.outerHTML.includes('Cartilla histórica reconstruida'));assert.ok(root.outerHTML.includes('Pentavalente acelular'));assert.ok(root.outerHTML.includes('2016-12-18'));assert.ok(!root.outerHTML.includes('Bruno DEMO'));assert.ok(root.outerHTML.includes('no certifica la cartilla completa'));assert.ok(root.outerHTML.includes('NATIVE:[4]'));assert.ok(root.outerHTML.match(/<details class="vat-history-panel"[^>]*>/)[0].includes(' open'));
 assert.equal(JSON.stringify(apps),before);
 assert.equal(H.stages('2016-02-29','2026-02-28').at(-1).key,'adolescent');
 assert.equal(H.records({...p,id:99,canonicalPatientId:null,globalPatientId:null},'2026-12-18').length,1);
