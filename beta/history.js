@@ -67,7 +67,7 @@ function clinicalSummary(apps,s,p,on,allApps){
 }
 function table(p,apps){
  if(!apps.length)return '<p class="muted">No hay aplicaciones registradas para esta etapa. No significa que el paciente no haya recibido vacunas.</p>';
- return '<div style="overflow:auto"><table style="width:100%;min-width:620px"><thead><tr><th>Vacuna</th><th>Dosis</th><th>Fecha de aplicación</th><th>Edad</th><th>Lote</th><th>Origen / revisión</th></tr></thead><tbody>'+apps.map(a=>'<tr><td>'+esc(a.vaccine||a.vaccine_code||"Sin especificar")+'</td><td>'+esc(a.dose||a.dose_code||"Sin especificar")+'</td><td>'+esc(a.date)+'</td><td>'+esc(ageLabel(p.birth,a.date))+'</td><td>'+esc(a.lot||"No registrado")+'</td><td>'+esc(!reviewable(a)?"Requiere revisión":a.recordType==="history"||a.origin==="outside"?"Antecedente":a.recordType==="current"?"Aplicación registrada":a.source||"No especificado")+'</td></tr>').join("")+'</tbody></table></div>';
+ return '<div role="region" aria-label="Aplicaciones de la etapa" tabindex="0" style="overflow:auto;max-height:360px;overscroll-behavior:contain"><table style="width:100%;min-width:620px"><thead><tr><th>Vacuna</th><th>Dosis</th><th>Fecha de aplicación</th><th>Edad</th><th>Lote</th><th>Origen / revisión</th></tr></thead><tbody>'+apps.map(a=>'<tr><td>'+esc(a.vaccine||a.vaccine_code||"Sin especificar")+'</td><td>'+esc(a.dose||a.dose_code||"Sin especificar")+'</td><td>'+esc(a.date)+'</td><td>'+esc(ageLabel(p.birth,a.date))+'</td><td>'+esc(a.lot||"No registrado")+'</td><td>'+esc(!reviewable(a)?"Requiere revisión":a.recordType==="history"||a.origin==="outside"?"Antecedente":a.recordType==="current"?"Aplicación registrada":a.source||"No especificado")+'</td></tr>').join("")+'</tbody></table></div>';
 }
 const assessmentLabels={complete:"Completo según revisión profesional",incomplete:"Incompleto según revisión profesional",unknown:"Información insuficiente"};
 const sources=["Cartilla física revisada","Fotografía legible de cartilla","Registro institucional verificable"];
@@ -95,18 +95,27 @@ async function saveReview(p,s,apps,status,source,confirmed){
  catch(e){if(before===undefined)delete p.clinicalProfile;else p.clinicalProfile=before;return {ok:false,error:String(e.message||e)};}
 }
 const selected=new Map();
-function render(p,native){
+function integralHtml(e,p,all,apps){
+ if(!e)return '<p class="muted">No se pudo calcular la revisión integral; verifica la fecha de nacimiento y los registros.</p>';
+ const primary=e.primary.map(g=>'<li><b>'+esc(g.label)+':</b> '+esc(g.status)+(g.dates.length?' · '+g.dates.length+' fecha(s) registradas':'')+'<small style="display:block">'+esc(g.note)+'</small></li>').join("");
+ const report=e.stageReports.map(r=>{
+  const s=all.find(x=>x.key===r.key),review=s&&!s.active?assessmentView(p,s,inStage(apps,s)):"";
+  return '<details style="margin:8px 0"><summary style="cursor:pointer;font-weight:600">'+esc(r.label)+(r.active?" · actual":"")+' · '+r.count+' registros revisables</summary><small>'+esc(r.note)+'</small>'+(r.excluded?'<p>'+r.excluded+' registro(s) excluidos por revisión, fecha o caducidad.</p>':"")+'<div role="region" aria-label="Antecedentes por grupo" tabindex="0" style="max-height:260px;overflow:auto"><table style="width:100%"><thead><tr><th>Grupo</th><th>Fechas registradas en la etapa</th></tr></thead><tbody>'+r.groups.map(g=>'<tr><td>'+esc(g.label)+'</td><td>'+esc(g.dates.length?g.dates.join(", "):"Sin antecedente documentado")+'</td></tr>').join("")+'</tbody></table></div>'+(r.continuity?.length?'<small>Al cierre de la etapa:</small><ul>'+r.continuity.map(g=>'<li>'+esc(g.label)+': '+esc(g.status)+'</li>').join("")+'</ul>':"")+review+'</details>';
+ }).join("");
+ return '<div style="padding:10px 0"><small>'+esc(e.scope)+'</small><h4>Continuidad de esquemas</h4><ul>'+primary+'</ul><h4>Valoración según edad actual</h4><ul>'+e.current.map(g=>'<li><b>'+esc(g.label)+':</b> '+esc(g.detail)+'</li>').join("")+'</ul>'+(e.child?'<details><summary style="cursor:pointer;font-weight:600">Evaluación del núcleo infantil</summary>'+auditHtml(e.child,true)+'</details>':"")+'<h4>Revisión por etapa</h4>'+report+'</div>';
+}
+function render(p,native,historyOpen=false,integralOpen=false){
  if(!p)return "";
  const on=today(),all=stages(p.birth,on);if(!all.length)return native(p);
- const active=all.at(-1),stage=all.find(s=>s.key===selected.get(String(p.id)))||active,apps=records(p,on),rows=inStage(apps,stage);
- const older=all.filter(s=>!s.active);
+ const active=all.at(-1),stage=all.find(s=>s.key===selected.get(String(p.id)))||all.find(s=>!s.active)||active,apps=records(p,on),rows=inStage(apps,stage);
  const button=(s)=>'<button type="button" class="btn '+(stage.key===s.key?"primary":"secondary")+'" data-vat-history-stage="'+s.key+'" aria-pressed="'+(stage.key===s.key)+'">'+esc(s.label)+(s.active?" · actual":"")+'</button>';
- const childhood=older.find(s=>s.key==="child");
- const audit=childhood?historicalAudit(p,apps,on):null;
- const notice=stage.active&&childhood?'<div class="notice"><b>Antecedentes infantiles:</b> '+childhoodSummary(inStage(apps,childhood)).count+' de 7 grupos con registros documentados. <button type="button" class="btn secondary" data-vat-history-stage="child">Consultar etapa 0–9</button><small style="display:block">La revisión profesional del esquema se muestra abajo.</small></div>':"";
- const pastReviews=stage.active?older.map(s=>'<div style="margin:6px 0"><b>'+esc(s.label)+'</b>'+assessmentView(p,s,inStage(apps,s))+'</div>').join(""):"";
- const nativeCard=stage.active?native({...p,__portalVaccinations:rows}):'<h3>Cartilla histórica reconstruida · '+esc(stage.label)+'</h3><p class="muted">Del '+esc(stage.start)+' al '+esc(dayBefore(stage.end))+'. Vista basada en las aplicaciones conservadas, no en una copia de la cartilla física.</p>'+clinicalSummary(rows,stage,p,on,apps)+assessmentView(p,stage,rows,true)+table(p,rows);
- return '<section class="card vat-history-root" data-patient-id="'+esc(p.id)+'"><h3>Cartillas a lo largo de la vida</h3><div class="row no-print" style="flex-wrap:wrap;gap:8px">'+all.map(button).join("")+'</div>'+notice+(stage.active?auditHtml(audit):"")+pastReviews+'<div style="padding:10px 0">'+nativeCard+'</div>'+(!stage.active?'<button class="btn primary no-print" type="button" data-vat-history-capture="'+stage.key+'">Registrar antecedentes de esta etapa</button>':"")+'</section>';
+ const childhood=all.find(s=>s.key==="child"&&!s.active),audit=childhood?historicalAudit(p,apps,on):null;
+ const auditLabel=audit?.supported?(audit.complete?"✓ Núcleo infantil documentado":audit.percentage===null?"Núcleo infantil por verificar":"Núcleo infantil: "+audit.percentage+"% documentado"):childhood?"Antecedentes infantiles por revisar":"Etapa infantil en curso";
+ const historyBody='<div class="row no-print" style="flex-wrap:wrap;gap:6px;margin:10px 0">'+all.map(button).join("")+'</div><h4 style="margin:8px 0">'+esc(stage.active?"Aplicaciones de la etapa actual":"Cartilla histórica reconstruida · "+stage.label)+'</h4><small>'+esc(stage.start)+(stage.end?" al "+esc(dayBefore(stage.end)):" en adelante")+'</small>'+table(p,rows)+(!stage.active?'<details style="margin:10px 0"><summary style="cursor:pointer;font-weight:600">Revisar o registrar dictamen profesional</summary>'+assessmentView(p,stage,rows,true)+'</details><button class="btn primary no-print" type="button" data-vat-history-capture="'+stage.key+'">Registrar antecedentes de esta etapa</button>':"");
+ const lifetime=window.VATBetaLifetimeClinical?.evaluate(p,apps,on,all);
+ const nativeCard=native({...p,__portalVaccinations:inStage(apps,active)});
+ const panelStyle='style="border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin:8px 0"';
+ return '<section class="vat-history-root" data-patient-id="'+esc(p.id)+'"><details class="vat-history-panel" '+panelStyle+(historyOpen?' open':'')+'><summary style="cursor:pointer;font-weight:700">Historial de vacunación · '+apps.length+' registros</summary>'+historyBody+'</details><details class="vat-integral-panel" '+panelStyle+(integralOpen?' open':'')+'><summary style="cursor:pointer;font-weight:700">Evaluación integral · '+esc(auditLabel)+'</summary>'+integralHtml(lifetime,p,all,apps)+'</details>'+nativeCard+'</section>';
 }
 let nativeRender;
 function openCapture(p,s){
@@ -131,12 +140,12 @@ function install(){
  document.addEventListener("click",async e=>{
   const btn=e.target.closest?.("[data-vat-history-stage],[data-vat-history-capture],[data-vat-history-review]"),root=btn?.closest(".vat-history-root");if(!root)return;
   const p=patientById(root.dataset.patientId);if(!p)return;
-  if(btn.dataset.vatHistoryStage){selected.set(String(p.id),btn.dataset.vatHistoryStage);root.outerHTML=render(p,nativeRender);window.VATLifeCourseCartillas?.bindVisible?.();window.vatCScheduleFit?.();}
+  if(btn.dataset.vatHistoryStage){selected.set(String(p.id),btn.dataset.vatHistoryStage);root.outerHTML=render(p,nativeRender,true,!!root.querySelector?.(".vat-integral-panel")?.open);window.VATLifeCourseCartillas?.bindVisible?.();window.vatCScheduleFit?.();}
   else if(btn.dataset.vatHistoryReview){
    const s=stages(p.birth).find(x=>x.key===btn.dataset.vatHistoryReview&&!x.active);if(!s)return;
    const val=k=>root.querySelector("[data-vat-history-review-"+k+"]");
    btn.disabled=true;const r=await saveReview(p,s,inStage(records(p),s),val("status")?.value,val("source")?.value,val("confirm")?.checked);btn.disabled=false;
-   if(r.ok){root.outerHTML=render(p,nativeRender);}else{const msg=val("msg");if(msg)msg.textContent=r.error;}
+   if(r.ok){root.outerHTML=render(p,nativeRender,true,!!root.querySelector?.(".vat-integral-panel")?.open);}else{const msg=val("msg");if(msg)msg.textContent=r.error;}
   }
   else{const s=stages(p.birth).find(x=>x.key===btn.dataset.vatHistoryCapture&&!x.active);if(s)openCapture(p,s);}
  });
