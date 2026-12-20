@@ -50,8 +50,17 @@ function childhoodSummary(apps){
 }
 function ageLabel(b,d){let y=Number(d.slice(0,4))-Number(b.slice(0,4));if(anniversary(b,y)>d)y--;return y===0?"Menos de 1 año":y+" año"+(y===1?"":"s")}
 function patientById(id){return (window.data?.patients||[]).find(p=>String(p.id)===String(id))}
-function clinicalSummary(apps,s){
+function historicalAudit(p,apps,on=today()){return window.VATBetaHistoricalClinical?.evaluate(p,apps,on)||null;}
+function auditHtml(e,detail=false){
+ if(!e)return "";
+ if(!e.supported)return '<div class="notice">'+esc(e.reason)+'</div>';
+ const status=e.complete?"✓ Núcleo infantil documentado":e.percentage===null?"Porcentaje pendiente de verificar":"Documentación del núcleo infantil: "+e.percentage+"%";
+ const metric=e.percentage===null?e.documented+" de "+e.total+" requisitos evaluables; faltan datos de uno o más esquemas.":e.documented+" de "+e.total+" requisitos documentados.";
+ return '<div class="notice" style="margin:10px 0"><b style="color:'+(e.complete?"#137a49":"#8a5800")+'">'+esc(status)+'</b><p>'+esc(metric)+' · '+esc(e.cohort)+'</p><small>'+esc(e.scope)+' Este cálculo no certifica la cartilla completa ni autoriza aplicar dosis.</small>'+(detail?'<div style="overflow:auto"><table style="width:100%;min-width:460px"><thead><tr><th>Biológico</th><th>Documentado</th><th>Revisión</th></tr></thead><tbody>'+e.groups.map(g=>'<tr><td>'+esc(g.label)+'</td><td>'+g.documented+' / '+(g.target??"Por verificar")+'</td><td>'+esc(g.complete?"Documentado":g.uncertain?"Requiere revisión de producto/criterio":"Faltan registros")+(g.note?" · "+esc(g.note):"")+'</td></tr>').join("")+'</tbody></table></div>':'')+(e.recommendations.length?'<h4>Rezagos históricos · valoración según edad actual</h4><ul>'+e.recommendations.map(r=>'<li><b>'+esc(r.label)+':</b> '+esc(r.action)+'</li>').join("")+'</ul>':'')+'</div>';
+}
+function clinicalSummary(apps,s,p,on,allApps){
  if(s.key!=="child")return "";
+ const evaluated=historicalAudit(p,allApps||apps,on);if(evaluated)return auditHtml(evaluated,true);
  const e=childhoodSummary(apps);
  const badge=e.count===0?"Sin antecedentes documentados":e.count===e.total?"Antecedentes en los 7 grupos · validar esquema":"Revisión infantil pendiente";
  return '<div class="notice" style="margin:10px 0"><b>'+esc(badge)+'</b><p>'+e.count+' de '+e.total+' grupos infantiles con al menos un antecedente válido para revisión ('+e.percentage+'% de documentación por grupos).</p><small>No equivale a porcentaje de dosis ni certifica esquema completo. Confirmar cartilla, dosis, intervalos, cohorte y campañas de la época; no aplicar automáticamente dosis históricas.</small><ul style="margin:8px 0">'+e.groups.map(g=>'<li>'+esc(g.label)+': '+(g.count?g.count+' fecha(s) documentada(s)':'Sin antecedente documentado · revisar')+'</li>').join("")+'</ul>'+(e.needsReview?'<small>'+e.needsReview+' registro(s) con advertencia clínica/caducidad, excluidos del conteo.</small>':"")+'</div>';
@@ -93,10 +102,11 @@ function render(p,native){
  const older=all.filter(s=>!s.active);
  const button=(s)=>'<button type="button" class="btn '+(stage.key===s.key?"primary":"secondary")+'" data-vat-history-stage="'+s.key+'" aria-pressed="'+(stage.key===s.key)+'">'+esc(s.label)+(s.active?" · actual":"")+'</button>';
  const childhood=older.find(s=>s.key==="child");
+ const audit=childhood?historicalAudit(p,apps,on):null;
  const notice=stage.active&&childhood?'<div class="notice"><b>Antecedentes infantiles:</b> '+childhoodSummary(inStage(apps,childhood)).count+' de 7 grupos con registros documentados. <button type="button" class="btn secondary" data-vat-history-stage="child">Consultar etapa 0–9</button><small style="display:block">La revisión profesional del esquema se muestra abajo.</small></div>':"";
  const pastReviews=stage.active?older.map(s=>'<div style="margin:6px 0"><b>'+esc(s.label)+'</b>'+assessmentView(p,s,inStage(apps,s))+'</div>').join(""):"";
- const nativeCard=stage.active?native({...p,__portalVaccinations:rows}):'<h3>Cartilla histórica reconstruida · '+esc(stage.label)+'</h3><p class="muted">Del '+esc(stage.start)+' al '+esc(dayBefore(stage.end))+'. Vista basada en las aplicaciones conservadas, no en una copia de la cartilla física.</p>'+clinicalSummary(rows,stage)+assessmentView(p,stage,rows,true)+table(p,rows);
- return '<section class="card vat-history-root" data-patient-id="'+esc(p.id)+'"><h3>Cartillas a lo largo de la vida</h3><div class="row no-print" style="flex-wrap:wrap;gap:8px">'+all.map(button).join("")+'</div>'+notice+pastReviews+'<div style="padding:10px 0">'+nativeCard+'</div>'+(!stage.active?'<button class="btn primary no-print" type="button" data-vat-history-capture="'+stage.key+'">Registrar antecedentes de esta etapa</button>':"")+'</section>';
+ const nativeCard=stage.active?native({...p,__portalVaccinations:rows}):'<h3>Cartilla histórica reconstruida · '+esc(stage.label)+'</h3><p class="muted">Del '+esc(stage.start)+' al '+esc(dayBefore(stage.end))+'. Vista basada en las aplicaciones conservadas, no en una copia de la cartilla física.</p>'+clinicalSummary(rows,stage,p,on,apps)+assessmentView(p,stage,rows,true)+table(p,rows);
+ return '<section class="card vat-history-root" data-patient-id="'+esc(p.id)+'"><h3>Cartillas a lo largo de la vida</h3><div class="row no-print" style="flex-wrap:wrap;gap:8px">'+all.map(button).join("")+'</div>'+notice+(stage.active?auditHtml(audit):"")+pastReviews+'<div style="padding:10px 0">'+nativeCard+'</div>'+(!stage.active?'<button class="btn primary no-print" type="button" data-vat-history-capture="'+stage.key+'">Registrar antecedentes de esta etapa</button>':"")+'</section>';
 }
 let nativeRender;
 function openCapture(p,s){
