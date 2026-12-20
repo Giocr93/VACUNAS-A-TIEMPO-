@@ -327,6 +327,10 @@ hg=replace_once(hg," if(row.mode!=='current'){",""" if(row.mode!=='current'){
 hg=replace_once(hg," if(row.mode!=='current'){"," if(row.mode==='current'&&row.row?.dataset?.vatHistoryStart)errors.push({code:'HISTORY_MODE',message:'Esta fila se abrió como antecedente; no puede registrarse como aplicación actual.'});\n if(row.mode!=='current'){")
 hg=replace_once(hg,"return{ok:true,errors,warnings,vial:null};","return{ok:errors.length===0,errors,warnings,vial:null};")
 hist_gate.write_text(hg,"utf-8")
+# Standalone synthetic bridge laboratory (no backend, no patient data).
+shutil.copytree(Path("beta/bridge-ui"),OUT/"bridge-ui",dirs_exist_ok=True,ignore=shutil.ignore_patterns("*.test.cjs","*.md"))
+shutil.copyfile(Path("beta/bridge-entry.js"),OUT/"beta-bridge-entry.js")
+html=replace_once(html,"</body>",'<script src="beta-bridge-entry.js?v=1"></script></body>')
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
