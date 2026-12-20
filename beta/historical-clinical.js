@@ -45,7 +45,7 @@ function evaluate(p,apps,on){
  if(!validDate(p?.birth)||!validDate(on)||p.birth>on)return null;
  const b=p.birth,ended=month(b,120)<=on,year=+b.slice(0,4);
  if(!ended)return null; // historical 0–9 only; do not replace active childhood engine
- if(year<2016||year>2026)return {supported:false,reason:"Cohorte fuera del conjunto histórico revisado (2016–2026). Revisión profesional requerida.",groups:[],percentage:null};
+ if(year<2012||year>2026)return {supported:false,reason:"Cohorte fuera del conjunto histórico revisado (2012–2026). Revisión profesional requerida.",groups:[],percentage:null};
  const cutoff=month(b,120),all=clean(p,apps,on),past=all.filter(a=>a.date<cutoff),under5=past.filter(a=>a.date<month(b,60));
  const by=f=>only(past,f),b5=under5.filter(a=>["penta","hex"].includes(family(a)));
  const combined=sequence(b5,[
@@ -138,7 +138,7 @@ function evaluate(p,apps,on){
   if(recovered)action="Recuperación documentada en etapa posterior para los componentes correspondientes. No modifica el porcentaje histórico; verificar indicaciones actuales.";
   recommendations.push({id:g.id,label:g.label,action,kind:"review_only",recovered});
  }
- return {supported:true,cohort:year<2019?"Referencia histórica pentavalente (2016–2018)":b<"2020-07-01"?"Transición pentavalente/hexavalente (2019–junio 2020)":"Cohorte SRP segunda dosis 18 meses (julio 2020–2026)",groups,documented,total,percentage,unresolved,complete:!unresolved&&groups.every(g=>g.complete),recommendations,coverage:{hb:hbCovered&&!hbAmbiguous,sr:srp.length===2,td:combined.length===4&&dpt.length===1},recovery,scope:"Núcleo infantil: no incluye campañas estacionales, OPV de campaña, Hepatitis A según época, indicaciones especiales ni esquemas privados."};
+ return {supported:true,cohort:year<2019?"Referencia histórica pentavalente (2012–2018)":b<"2020-07-01"?"Transición pentavalente/hexavalente (2019–junio 2020)":"Cohorte SRP segunda dosis 18 meses (julio 2020–2026)",groups,documented,total,percentage,unresolved,complete:!unresolved&&groups.every(g=>g.complete),recommendations,coverage:{hb:hbCovered&&!hbAmbiguous,sr:srp.length===2,td:combined.length===4&&dpt.length===1},recovery,scope:"Núcleo infantil: no incluye campañas estacionales, OPV de campaña, Hepatitis A según época, indicaciones especiales ni esquemas privados."};
 }
 window.VATBetaHistoricalClinical={evaluate,family,dose,month};
 })();
