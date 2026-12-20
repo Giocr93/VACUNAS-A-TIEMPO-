@@ -306,9 +306,11 @@ report.write_text(r,"utf-8")
 # Lifetime vaccination history: read date-partitioned records without copying or deleting them.
 html=replace_once(html,"beta-clinical-timing.js?v=4","beta-clinical-timing.js?v=5")
 shutil.copyfile(Path("beta/historical-clinical.js"),OUT/"beta-historical-clinical.js")
-html=replace_once(html,"</body>",'<script src="beta-historical-clinical.js?v=1"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-historical-clinical.js?v=2"></script></body>')
+shutil.copyfile(Path("beta/lifetime-clinical.js"),OUT/"beta-lifetime-clinical.js")
+html=replace_once(html,"</body>",'<script src="beta-lifetime-clinical.js?v=1"></script></body>')
 shutil.copyfile(Path("beta/history.js"),OUT/"beta-history.js")
-html=replace_once(html,"</body>",'<script src="beta-history.js?v=2"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-history.js?v=3"></script></body>')
 # Keep historical recommendations visible in the clinical review, never as selectable doses.
 hq=OUT/"js/modules/module-03-vat-v166-script.js"
 hq.write_text(replace_once(hq.read_text("utf-8"),"items=[...basics,...special].filter(x=>!(","items=[...basics,...special].filter(x=>!x.reviewOnly&&!("),"utf-8")
