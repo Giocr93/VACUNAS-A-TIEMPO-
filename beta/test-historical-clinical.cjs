@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const ctx={console,data:{vaccinations:[]}};ctx.window=ctx;vm.createContext(ctx);
-for(const f of ['beta-historical-clinical.js','beta-clinical-timing.js'])vm.runInContext(fs.readFileSync('beta-dist/'+f,'utf8'),ctx);
+for(const f of ['beta-historical-clinical.js','beta-lifetime-clinical.js','beta-clinical-timing.js'])vm.runInContext(fs.readFileSync('beta-dist/'+f,'utf8'),ctx);
 const H=ctx.VATBetaHistoricalClinical,T=ctx.VATBetaTiming;
 const p={id:1,birth:'2016-12-18'},on='2026-12-20';
 const v=(vaccine,date,dose,more={})=>({vaccine,date,dose,...more});
@@ -24,7 +24,7 @@ const mixed=[...complete.filter(x=>!(x.vaccine==='Pentavalente acelular'&&['Prim
 const hex=[...complete.filter(x=>x.vaccine!=='Pentavalente acelular'&&x.vaccine!=='Hepatitis B'),...penta.map(x=>({...x,vaccine:'Hexavalente'})),hb[0]];
 e=run(hex);assert.equal(e.total,17);assert.equal(e.complete,true);assert.equal(e.coverage.hb,true);
 e=run(hex.filter(x=>x.vaccine!=='Hepatitis B'));assert.equal(e.coverage.hb,true);assert.equal(e.complete,false);assert.equal(g(e,'hb').documented,3);
-assert.equal(H.evaluate({...p,birth:'2015-01-01'},[],on).supported,false);assert.equal(H.evaluate(p,[],'2026-12-17'),null);
+assert.equal(H.evaluate({...p,birth:'2011-01-01'},[],on).supported,false);assert.equal(H.evaluate(p,[],'2026-12-17'),null);
 const rules=['vat_hb_review','sr_adol_1','sr_adol_2','td_1','td_2','td_3','td_r'].map(id=>({id,status:'due'}));
 const after=T.reconcileHistory(rules,p,on,complete);assert.equal(after.filter(x=>x.status==='complete').length,6);assert.equal(after.at(-1).status,'future');assert.ok(after.every(x=>x.application==null));
 const incomplete=T.reconcileHistory(rules,p,on,[]);assert.ok(incomplete.filter(x=>/^sr_|^td_[123]$/.test(x.id)).every(x=>x.reviewOnly===true&&x.status==='special'));
