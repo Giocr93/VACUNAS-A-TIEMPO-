@@ -304,8 +304,19 @@ for script in ("rda-model","rda-xlsx"):
  html=replace_once(html,"</body>",'<script src="beta-'+script+'.js?v=2"></script></body>')
 report.write_text(r,"utf-8")
 # Lifetime vaccination history: read date-partitioned records without copying or deleting them.
+html=replace_once(html,"beta-clinical-timing.js?v=4","beta-clinical-timing.js?v=5")
+shutil.copyfile(Path("beta/historical-clinical.js"),OUT/"beta-historical-clinical.js")
+html=replace_once(html,"</body>",'<script src="beta-historical-clinical.js?v=1"></script></body>')
 shutil.copyfile(Path("beta/history.js"),OUT/"beta-history.js")
-html=replace_once(html,"</body>",'<script src="beta-history.js?v=1"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-history.js?v=2"></script></body>')
+# Keep historical recommendations visible in the clinical review, never as selectable doses.
+hq=OUT/"js/modules/module-03-vat-v166-script.js"
+hq.write_text(replace_once(hq.read_text("utf-8"),"items=[...basics,...special].filter(x=>!(","items=[...basics,...special].filter(x=>!x.reviewOnly&&!("),"utf-8")
+hd=OUT/"js/modules/module-01.js"
+hd.write_text(replace_once(hd.read_text("utf-8"),"return `<li><b>${esc(x.vaccine)} · ${esc(x.dose)}</b><br>","return `<li${x.reviewOnly?' data-vat-review-only=\"true\"':''}><b>${esc(x.vaccine)} · ${esc(x.dose)}</b><br>"),"utf-8")
+hu=OUT/"beta-clinical-ui.js"
+hu.write_text(replace_once(hu.read_text("utf-8"),'for(const li of box.querySelectorAll("li")){','for(const li of box.querySelectorAll("li:not([data-vat-review-only])")){'),"utf-8")
+html=replace_once(html,"beta-clinical-ui.js?v=14","beta-clinical-ui.js?v=15")
 hist_gate=OUT/"js/modules/module-72-vat-v1931651-clinical-safety-gate.js"
 hg=hist_gate.read_text("utf-8")
 hg=replace_once(hg," if(row.mode!=='current'){",""" if(row.mode!=='current'){
