@@ -87,8 +87,32 @@ function hepatitis(p,on,apps,old){
  if(on<month(p.birth,132))return [{...x,status:"future",label:"Revisión a partir de 11 años",minimumDate:month(p.birth,132),reason:"No asumir esquema por año de nacimiento.",action:"Revisar cartilla y antecedentes."}];
  return [{...x,status:"special",label:"Confirmar esquema y antecedentes",reason:"No se pudo confirmar automáticamente un esquema válido de hepatitis B o hexavalente. No equivale a ausencia de vacunación.",action:"Revisar cartilla y riesgo. Si corresponde iniciar/completar, PVU 2026 contempla 2 dosis de 20 µg (intervalo mínimo 4 semanas) o 3 de 10 µg (0, 1 y 6 meses); confirmar producto y dosis antes de capturar."}];
 }
-function transform(base,p,on){if(!p?.birth||!base?.age||!base?.items)return base;const apps=valid(p,on);const items=base.items.filter(i=>fam(i.vaccine)!=="flu"&&fam(i.vaccine)!=="covid"&&!hbFamily(i.vaccine)).map(i=>timing(p,i,on,apps)).concat(hepatitis(p,on,apps,base.items),influenza(p,on,apps),covid(p,on,apps));const counts={complete:0,due:0,upcoming:0,future:0,special:0,outOfTime:0};for(const i of items){const k=i.status==="out_of_time"?"outOfTime":i.status;if(k in counts)counts[k]++}const progressTotal=items.filter(i=>i.status!=="future").length;return {...base,items,counts,level:counts.due>=4?"Rezago importante":counts.due?"Pendiente":counts.special?"Requiere valoración":counts.upcoming?"Próxima dosis":"Al corriente",className:counts.due>=4?"danger":counts.due||counts.special||counts.upcoming?"warn":"",progressTotal,progressPercent:progressTotal?Math.round(counts.complete/progressTotal*100):0,nextDose:items.filter(i=>["due","special","upcoming"].includes(i.status)).sort((a,b)=>(a.minimumDate||"9999").localeCompare(b.minimumDate||"9999"))[0]||null};}
-window.VATBetaTiming={hepatitis,covid,timing,influenza,transform,valid,season,risk,RISK,MOTIVES,month,add,fam,dn};
+// Reconcile documented childhood components with later life rules; no synthetic applications.
+function reconcileHistory(items,p,on,apps){
+ const records=window.VATBetaHistory?.records?.(p,on)||apps;
+ const audit=window.VATBetaHistoricalClinical?.evaluate(p,records,on);
+ if(!audit?.supported)return items;
+ const completed=(i,label,reason)=>({...i,status:"complete",label,reason,action:"Antecedente documentado; valorar indicaciones especiales.",application:null});
+ const review=(i,reason)=>({...i,status:"special",reviewOnly:true,label:"Revisar antecedente infantil",reason,action:"Confirmar cartilla y esquema vigente antes de capturar; no reiniciar automáticamente.",application:null});
+ return items.map(i=>{
+  // Keep actual current clinical applications; never manufacture a monovalent entry.
+  if(i.status==="complete")return i;
+  if(i.id==="vat_hb_review"&&(audit.coverage.hb||audit.recovery.hb))return completed(i,audit.recovery.hb?"Hepatitis B · recuperación documentada":"Hepatitis B documentada en infancia","Serie válida documentada; no repetir de rutina.");
+  if(/^sr_(adol|w|m)_[12]$/.test(i.id||"")){
+   if(audit.coverage.sr||audit.recovery.sr)return completed(i,"Componente sarampión/rubéola documentado",audit.recovery.sr?"Recuperación posterior documentada.":"Dos dosis SRP documentadas en infancia.");
+   return review(i,"El antecedente infantil no permite confirmar el esquema completo de SRP. Valorar SR según edad y antecedentes actuales.");
+  }
+  if(/^td_[123]$/.test(i.id||"")){
+   if(audit.coverage.td||audit.recovery.td)return completed(i,"Serie primaria documentada",audit.recovery.td?"Tres dosis de Td de recuperación documentadas.":"Cuatro dosis de pentavalente acelular/hexavalente y DPT documentadas.");
+   return review(i,"Confirmar las dosis infantiles y las alternativas Td/Tdpa según edad, antecedentes y riesgo.");
+  }
+  if(i.id==="td_r"&&audit.coverage.td&&on<month(p.birth,180))return {...i,status:"future",label:"Refuerzo por edad",minimumDate:month(p.birth,180),reason:"Esquema infantil documentado; valorar refuerzo a partir de 15 años.",action:"Programar conforme al lineamiento vigente.",application:null};
+  if(["td_r","td_adol_15"].includes(i.id)&&!audit.coverage.td&&!audit.recovery.td&&i.status==="due")return review(i,"Revisar antecedentes de Td/Tdpa antes de indicar refuerzo.");
+  return i;
+ });
+}
+function transform(base,p,on){if(!p?.birth||!base?.age||!base?.items)return base;const apps=valid(p,on);let items=base.items.filter(i=>fam(i.vaccine)!=="flu"&&fam(i.vaccine)!=="covid"&&!hbFamily(i.vaccine)).map(i=>timing(p,i,on,apps)).concat(hepatitis(p,on,apps,base.items),influenza(p,on,apps),covid(p,on,apps));items=reconcileHistory(items,p,on,apps);const counts={complete:0,due:0,upcoming:0,future:0,special:0,outOfTime:0};for(const i of items){const k=i.status==="out_of_time"?"outOfTime":i.status;if(k in counts)counts[k]++}const progressTotal=items.filter(i=>i.status!=="future").length;return {...base,items,counts,level:counts.due>=4?"Rezago importante":counts.due?"Pendiente":counts.special?"Requiere valoración":counts.upcoming?"Próxima dosis":"Al corriente",className:counts.due>=4?"danger":counts.due||counts.special||counts.upcoming?"warn":"",progressTotal,progressPercent:progressTotal?Math.round(counts.complete/progressTotal*100):0,nextDose:items.filter(i=>["due","special","upcoming"].includes(i.status)).sort((a,b)=>(a.minimumDate||"9999").localeCompare(b.minimumDate||"9999"))[0]||null};}
+window.VATBetaTiming={reconcileHistory,hepatitis,covid,timing,influenza,transform,valid,season,risk,RISK,MOTIVES,month,add,fam,dn};
 const original=window.vatEngineEvaluate;
 if(typeof original==="function"){window.vatEngineEvaluate=function(p,on=window.isoToday()){const base=original.call(this,p,on);try{return transform(base,p,on)}catch(e){console.warn("BETA: evaluación complementaria no disponible",e);return base}}}
 })();
