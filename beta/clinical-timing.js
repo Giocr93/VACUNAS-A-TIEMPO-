@@ -91,9 +91,17 @@ function hepatitis(p,on,apps,old){
 function reconcileHistory(items,p,on,apps){
  const records=window.VATBetaHistory?.records?.(p,on)||apps;
  const audit=window.VATBetaHistoricalClinical?.evaluate(p,records,on);
- if(!audit?.supported)return items;
+ const lifetime=window.VATBetaLifetimeClinical?.evidence(p,records,on);
+ if(!audit?.supported&&!lifetime)return items;
  const completed=(i,label,reason)=>({...i,status:"complete",label,reason,action:"Antecedente documentado; valorar indicaciones especiales.",application:null});
  const review=(i,reason)=>({...i,status:"special",reviewOnly:true,label:"Revisar antecedente infantil",reason,action:"Confirmar cartilla y esquema vigente antes de capturar; no reiniciar automáticamente.",application:null});
+ // For legacy cohorts, only reconcile positive, individually verified
+ // evidence; absent evidence remains in the original age/risk motor.
+ if(!audit?.supported)return items.map(i=>{
+  if(i.status==="complete"||on<month(p.birth,120))return i;
+  const key=i.id==="vat_hb_review"?"hb":/^sr_(adol|w|m)_[12]$/.test(i.id||"")?"sr":/^td_[123]$/.test(i.id||"")?"td":null;
+  return key&&lifetime.coverage[key]?completed(i,"Serie documentada históricamente","Antecedentes identificados por producto, fecha e intervalo; verificar indicaciones especiales."):i;
+ });
  return items.map(i=>{
   // Keep actual current clinical applications; never manufacture a monovalent entry.
   if(i.status==="complete")return i;
