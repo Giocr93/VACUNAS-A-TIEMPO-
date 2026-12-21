@@ -27,7 +27,7 @@ console.log('PASS: antecedente HB/hexavalente, intervalos, dosis registradas, au
 // Verify the capture gate itself, not just the display.
 ctx.document={readyState:'complete',addEventListener(){},getElementById(){return null},querySelectorAll(){return[]}};
 ctx.setTimeout=()=>{};ctx.data.inventory=[];ctx.data.openVials=[];ctx.data.openVialAudit=[];
-const day=new Date().toISOString().slice(0,10),lot={id:'hb',productCode:'HEPB_20',vaccine:'Hepatitis B 20 µg multidosis',family:'hepatitis-b',doseUnitMl:.5,dosesPerVial:20,qty:20,lot:'DEMO-HB',expiry:'2099-12-31'};
+const localNow=new Date(),day=new Date(localNow-localNow.getTimezoneOffset()*60000).toISOString().slice(0,10),lot={id:'hb',productCode:'HEPB_20',vaccine:'Hepatitis B 20 µg multidosis',family:'hepatitis-b',doseUnitMl:.5,dosesPerVial:20,qty:20,lot:'DEMO-HB',expiry:'2099-12-31'};
 ctx.data.inventory.push(lot);
 ctx.data.openVials.push({id:'hb1',inventoryId:'hb',productCode:'HEPB_20',openedAt:new Date(Date.now()-60000).toISOString(),remaining:20,status:'open',policyHours:672});
 for(const f of ['beta-winter-products.js','js/modules/module-38-vat-v19304g-open-vials.js','js/modules/module-72-vat-v1931651-clinical-safety-gate.js'])vm.runInContext(fs.readFileSync('beta-dist/'+f,'utf8'),ctx);
