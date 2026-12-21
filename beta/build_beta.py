@@ -229,6 +229,8 @@ html=apply_winter(OUT,html,replace_once)
 shutil.copyfile(Path("beta/rapid-capture.js"),OUT/"beta-rapid-capture.js")
 html=replace_once(html,"</body>",'<script src="beta-rapid-capture.js?v=7"></script></body>')
 g=gate_path.read_text("utf-8")
+g=replace_once(g,"screening:{covidRisk:", "screening:{reportGroup:x.mode==='current'?(x.row?.querySelector('.vat-beta-report-group')?.value||''):'',covidRisk:")
+g=replace_once(g,"vaccinatorEmail:activeUser.email||'',createdAt:", "vaccinatorEmail:activeUser.email||'',unitId:activeUser.unitId||activeUser.unit||'',createdAt:")
 g=replace_once(g," const rows=typeof window.vatV165Collect", """ if(window.VATRapid?.active()&&!window.VATRapid.confirmed()){showErrors(msg,[{message:'Confirma la revisión y las dosis efectivamente aplicadas en Atención rápida (casilla de verificación antes de Guardar).'}]);return}
  const rows=typeof window.vatV165Collect""")
 
@@ -301,7 +303,56 @@ r=replace_once(r,"function dailyAudit(d=dateSel()){","function dailyAudit(d=date
 r=replace_once(r,"Vista fiel de las plantillas oficiales. La aplicación solo escribe sobre los espacios correspondientes.","Vista preliminar. Descarga el Excel BETA y verifica la hoja de conciliación antes de imprimir.")
 for script in ("rda-model","rda-xlsx"):
  shutil.copyfile(Path("beta/"+script+".js"),OUT/("beta-"+script+".js"))
- html=replace_once(html,"</body>",'<script src="beta-'+script+'.js?v=2"></script></body>')
+ html=replace_once(html,"</body>",'<script src="beta-'+script+'.js?v=3"></script></body>')
+# RDA: strict identity where IDs exist, unit scoping, shared model and official image coordinates.
+r=replace_once(r,"return (k.ids.length&&ids.some(x=>k.ids.includes(x)))||(k.emails.length&&emails.some(x=>k.emails.includes(x)))||(k.names.length&&names.some(x=>k.names.includes(x)))","return ids.length&&k.ids.length?ids.some(x=>k.ids.includes(x)):emails.length&&k.emails.length?emails.some(x=>k.emails.includes(x)):k.names.length&&names.some(x=>k.names.includes(x))")
+r=replace_once(r,"&&appliedHere(v)&&(!own||belongs(v))","&&appliedHere(v)&&(!v.unitId||String(v.unitId)===unitId())&&(!own||belongs(v))")
+r=replace_once(r,"'06p':[{x:0,y:0,w:2105,h:2200},{x:0,y:0,w:2200,h:1309}]","'06p':[{x:0,y:0,w:2020,h:1444},{x:0,y:0,w:1890,h:1293}]")
+# Same validated model for preview and export, including omissions and deduplication.
+a=r.index(" for(const v of appRows(d,true)){",r.index("function render06()"))
+b=r.index(" let sf=",a)
+r=r[:a]+""" const m=window.VATRDAmodel?.plan(appRows(d,true),window.data?.patients||[],d);
+ if(m){for(const [k,n] of Object.entries(m.totals)){const [sh,ref]=k.split("!"),mt=ref.match(/^([A-Z]+)([0-9]+)$/);if(!mt)continue;const rr=Number(mt[2]);if(sh==="4")front.set(rr+"|"+(window.VATRDAmodel.colNum(mt[1])-4),n);else if(sh==="5")back.set(rr,n);}}
+ """+r[b:]
+r=replace_once(r,"""sf+=blueText(1818,42,dp.d,15,'middle','font-weight="700"')+blueText(1897,42,dp.m,15,'middle','font-weight="700"')+blueText(1968,42,dp.y.slice(-2),15,'middle','font-weight="700"');""","sf+=blueText(1850,30,dp.d,13)+blueText(1900,30,dp.m,13)+blueText(1950,30,dp.y,13);")
+r=replace_once(r," let sf='',sb='';const dp=dateParts(d);",""" let sf='',sb='';const dp=dateParts(d),u=curUser(),identity=cfg()?.identity||cfg()?.unitIdentity||{},name=u.name||u.fullName||'',unit=u.unitName||identity.unitName||'',clues=u.clues||identity.clues||'',js=u.jurisdictionName||identity.jurisdictionName||'',loc=u.localityName||identity.localityName||'';
+ const header=(w,y,h,max)=>'<rect x="0" y="'+y+'" width="'+w+'" height="'+h+'" fill="white"/>'+blackText(10,y+13,'UNIDAD: '+unit+'   CLUES: '+clues+'   JURISDICCIÓN: '+js+'   LOCALIDAD: '+loc+'   RESPONSABLE: '+name,max,'start');
+ sf+=header(2020,33,29,13);sb+=header(1890,37,47,13);""")
+r=replace_once(r,"sb+=blueText(1948,42,dp.d,15)+blueText(2020,42,dp.m,15)+blueText(2094,42,dp.y.slice(-2),15);","sb+=blueText(1700,30,dp.d,15)+blueText(1750,30,dp.m,15)+blueText(1800,30,dp.y,15);")
+r=replace_once(r,"for(const [r,n] of back){const y=22.2*r+5;sb+=tally(n,705,y,.9)}","for(const [r,n] of back){const y=132+(r-7)*23.3;sb+=tally(n,540,y,.9)+blueText(1850,y,n,14)}\n const rt=new Map();for(const [k,n] of front){const rr=Number(k.split('|')[0]);rt.set(rr,(rt.get(rr)||0)+n)}for(const [rr,n] of rt)sf+=blueText(1960,vat06FrontY(rr),n,14);")
+r=replace_once(r," const d=dateSel(),m=new Map();\n for(const v of appRows(d,true))"," const d=dateSel(),m=new Map();if(window.VATRDAmodel){const plan=window.VATRDAmodel.plan(appRows(d,true),window.data?.patients||[],d);return [...plan.groups[group].values()].map(x=>({p:x.p,v:x.apps.map(z=>z.v)})).sort((a,b)=>[a.p.pat,a.p.mat,a.p.name].join(' ').localeCompare([b.p.pat,b.p.mat,b.p.name].join(' '),'es'));}\n for(const v of appRows(d,true))")
+r=r.replace("p.curp||p.provisionalCurp||''","p.curp||''")
+r=replace_once(r,"   s+=directText(group,c('guardian','T'),row,p.guardian||'',patientColor,Math.max(8,patientSize-2));","")
+r=replace_once(r,"   s+=directText(group,c('guardian','U'),row,p.guardian||p.caregiver||'',patientColor,Math.max(8,patientSize-3));","")
+r=r.replace("p.healthCoverageCode||''","window.VATRDAmodel?.coverage(p)||''")
+# Anexo H: group actual recorded vials and never infer opening from dose counts.
+a=r.index(" const d=dateSel(),apps=appRows(d,false),groups=new Map();",r.index("function renderH()"))
+b=r.index(" let svg='';",a)
+r=r[:a]+""" const d=dateSel(),selectedCtx=document.getElementById('vatFormatThermoContext')?.value||'unit:'+unitId(),model=window.VATRDAmodel?.thermoPlan(appRows(d,false),window.data?.inventory||[],window.data?.openVials||[],window.data?.patients||[],d,selectedCtx,unitId())||{groups:[],issues:[]};
+ """+r[b:]
+a=r.index(" // turno actual / primera hoja",r.index("function renderH()"))
+b=r.index(" const dp=dateParts(d);",a)
+r=r[:a]+""" for(const g of model.groups){const y=hRowCenter(g.row,0)+5,lotText=g.lots.map(x=>x.lot).join(' / '),cadText=g.lots.map(x=>fmtDate(x.expiry)).filter(Boolean).join(' / ');svg+=blueText(428,y,g.frascos,14)+blueText(565,y,g.doses,16)+blueText(712,y,lotText,13)+blueText(863,y,cadText,12);}
+ """+r[b:]
+r=replace_once(r," const selectedCtx=document.getElementById('vatFormatThermoContext')?.value||`unit:${unitId()}`;","")
+# Pixel positions measured on the exact bundled 1495×1874 Anexo H image.
+r=replace_once(r,"'h':[{x:0,y:0,w:2200,h:1921}]","'h':[{x:0,y:0,w:1495,h:1874}]")
+r=replace_once(r,"return (copy?1232.5:268.5)+(row-13)*29.4","return (copy?1217:252.5)+(row-13)*29.4")
+r=replace_once(r,'<rect x="635" y="${top}" width="154" height="24.4" fill="#fff"/>','<rect x="620" y="${top}" width="154" height="24.4" fill="#fff"/>')
+r=replace_once(r,'<rect x="793" y="${top}" width="140" height="24.4" fill="#fff"/>','<rect x="778" y="${top}" width="140" height="24.4" fill="#fff"/>')
+r=replace_once(r,"blueText(428,y,g.frascos,14)+blueText(565,y,g.doses,16)+blueText(712,y,lotText,13)+blueText(863,y,cadText,12)","blueText(413,y,g.frascos,14)+blueText(549,y,g.doses,16)+blueText(697,y,lotText,13)+blueText(848,y,cadText,12)")
+a=r.index(" const dp=dateParts(d);for(const copy",r.index("function renderH()"))
+b=r.index(" const tempCtx=",a)
+r=r[:a]+""" const u=curUser(),identity=cfg()?.identity||cfg()?.unitIdentity||{},name=u.name||u.fullName||'',unit=u.unitName||identity.unitName||'',state=u.stateName||identity.stateName||'',js=u.jurisdictionName||identity.jurisdictionName||'',loc=u.localityName||identity.localityName||'';
+ for(const copy of [0,1]){const oy=copy?950:0;svg+='<rect x="50" y="'+(125+oy)+'" width="1415" height="50" fill="white"/>'+blackText(50,140+oy,'ENTIDAD: '+state+'    JURISDICCIÓN: '+js+'    LOCALIDAD: '+loc,15,'start')+blackText(50,164+oy,'UNIDAD: '+unit+'     FECHA: '+fmtDate(d),15,'start');}
+ svg+='<rect x="50" y="816" width="600" height="40" fill="white"/>'+blackText(50,836,'ELABORÓ: '+name,14,'start')+'<rect x="1000" y="749" width="200" height="20" fill="white"/><rect x="1000" y="1736" width="200" height="20" fill="white"/>';
+ const tx={'08:00':1038,'10:00':1116,'12:00':1194.5,'14:00':1273,'16:00':1351,'18:00':1429};
+ """+r[b:]
+r=replace_once(r,"268.5+(10-val)*29.4","252.5+(10-val)*29.4")
+r=replace_once(r,"Math.trunc(Number(o.t.temperature??o.t.value))","Number(o.t.temperature??o.t.value)")
+r=replace_once(r,"if(!x||!Number.isFinite(val))return null;","if(!x||!Number.isFinite(val)||val>10||val< -4)return null;")
+r=replace_once(r,"return svgSheet(ASSET.h[0],2200,1921,svg,'vat55-h',CROP.h[0]);","""return (model.issues.length||model.groups.some(g=>g.unknown)?'<div class="notice no-print">Anexo H: verificar frascos sin identificación o biológicos sin clasificación. '+esc(model.issues.join(' · '))+'</div>':'')+svgSheet(ASSET.h[0],2200,1921,svg,'vat55-h',CROP.h[0]);""")
+
 report.write_text(r,"utf-8")
 # Lifetime vaccination history: read date-partitioned records without copying or deleting them.
 html=replace_once(html,"beta-clinical-timing.js?v=4","beta-clinical-timing.js?v=6")
@@ -318,7 +369,7 @@ hd=OUT/"js/modules/module-01.js"
 hd.write_text(replace_once(hd.read_text("utf-8"),"return `<li><b>${esc(x.vaccine)} · ${esc(x.dose)}</b><br>","return `<li${x.reviewOnly?' data-vat-review-only=\"true\"':''}><b>${esc(x.vaccine)} · ${esc(x.dose)}</b><br>"),"utf-8")
 hu=OUT/"beta-clinical-ui.js"
 hu.write_text(replace_once(hu.read_text("utf-8"),'for(const li of box.querySelectorAll("li")){','for(const li of box.querySelectorAll("li:not([data-vat-review-only])")){'),"utf-8")
-html=replace_once(html,"beta-clinical-ui.js?v=14","beta-clinical-ui.js?v=15")
+html=replace_once(html,"beta-clinical-ui.js?v=14","beta-clinical-ui.js?v=16")
 hist_gate=OUT/"js/modules/module-72-vat-v1931651-clinical-safety-gate.js"
 hg=hist_gate.read_text("utf-8")
 hg=replace_once(hg," if(row.mode!=='current'){",""" if(row.mode!=='current'){
