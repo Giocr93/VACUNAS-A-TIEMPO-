@@ -22,10 +22,13 @@ function patientPage(doc,g,items,offset,user){const {cell}=prepareSheet(doc),a=g
   // Remove residence defaults, while keeping row labels and merged formatting.
   for(let j=0;j<4;j++){for(const c of (a?["P","Q","R","S","T"]:["O","P","Q","R","S"]))cell(c+(r+j),"",{skipMerged:true})}
   const it=items[i];cell((a?"B":"A")+r,it?offset+i+1:"");if(!it)continue;
-  const p=it.p,b=p.birth,age=it.a,sex=M.norm(p.sex),fields=a?{C:p.pat,E:p.mat,G:p.name,I:+b.slice(8),J:+b.slice(5,7),K:+b.slice(0,4),L:age.years+"a "+age.months%12+"m",M:sex.startsWith("M")?"M":sex.startsWith("F")?"F":"",N:p.healthCoverageCode,U:p.addressStreet,W:p.addressExt,X:p.addressNeighborhood}:{[g==="1b"?"C":"B"]:p.pat,D:p.mat,F:p.name,H:+b.slice(8),I:+b.slice(5,7),J:+b.slice(0,4),K:age.years+"a "+age.months%12+"m",L:sex.startsWith("M")?"M":sex.startsWith("F")?"F":"",M:p.healthCoverageCode,T:p.addressStreet,V:p.addressExt,W:p.addressNeighborhood};
+  const p=it.p,b=p.birth,age=it.a,sex=M.norm(p.sex),fields=a?{C:p.pat,E:p.mat,G:p.name,I:+b.slice(8),J:+b.slice(5,7),K:+b.slice(0,4),L:age.years+"a "+age.months%12+"m",M:sex.startsWith("M")?"M":sex.startsWith("F")?"F":"",N:M.coverage(p),U:p.addressStreet,W:p.addressExt,X:p.addressNeighborhood}:{[g==="1b"?"C":"B"]:p.pat,D:p.mat,F:p.name,H:+b.slice(8),I:+b.slice(5,7),J:+b.slice(0,4),K:age.years+"a "+age.months%12+"m",L:sex.startsWith("M")?"M":sex.startsWith("F")?"F":"",M:M.coverage(p),T:p.addressStreet,V:p.addressExt,W:p.addressNeighborhood};
   for(const [c,val] of Object.entries(fields))if(val!=null&&val!=="")cell(c+r,val);
   if(p.curp)cell((a?"D":"C")+(r+(a?3:1)),p.curp);
   if(p.addressState)cell((a?"T":"S")+r,p.addressState);if(p.addressMunicipality)cell((a?"T":"S")+(r+1),p.addressMunicipality);if(p.addressLocality)cell((a?"T":"S")+(r+2),p.addressLocality);
+  const geo=[p.addressStateCode,p.addressMunicipalityCode,p.addressLocalityCode,p.ageb||p.agebCode];
+  geo.forEach((value,i)=>{const code=String(value||"");if(!/^[A-Z0-9]+$/i.test(code))return;for(let j=0;j<Math.min(code.length,4);j++)cell(M.col(M.colNum(a?"P":"O")+j)+(r+i),code[j],{skipMerged:true})});
+  if(a&&M.dates(p.clinicalProfile?.fum||p.fum)){const f=p.clinicalProfile?.fum||p.fum;cell("Z"+r,+f.slice(8));cell("AA"+r,+f.slice(5,7));cell("AB"+r,+f.slice(0,4));}
   // No inferir el nombre de la madre a partir del responsable.
   for(const rec of it.apps){const [d,l,e]=rec.cols,vals=[fmt(rec.v.date),rec.v.lot,fmt(rec.v.expiry)];try{[d,l,e].forEach((c,i)=>{if(c)cell(c+r,vals[i])});rec.entry.cn=g.toUpperCase()+" "+d+r;if(!e)rec.entry.issues.push("La plantilla no tiene caducidad para este refuerzo; ver conciliación.")}catch(err){rec.entry.issues.push(err.message)}}
  }
@@ -33,7 +36,7 @@ function patientPage(doc,g,items,offset,user){const {cell}=prepareSheet(doc),a=g
 }
 function cleanDrawing(doc,user){for(const shape of all(doc,"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing","sp")){let nodes=all(shape,A,"t"),old=nodes.map(e=>e.textContent).join("");if(!old.trim()||old.trim()==="UNIDAD DE SALUD")continue;
  let value="";const n=M.norm(old);if(n.includes("VENUSTIANO CARRANZA"))value=user.unitName;
- else if(n.includes("SSA"))value=user.institutionName;else if(n.includes("VERACRUZ")||n.includes("VEACRUZ"))value=user.stateName;else if(n.includes("JSVIII"))value=user.jurisdictionName;else if(n.includes("BOCA DEL RIO"))value=user.municipalityName;
+ else if(n.includes("SSA"))value=user.institutionName;else if(n.includes("VERACRUZ")||n.includes("VEACRUZ"))value=user.stateName;else if(n.includes("JSVIII"))value=user.jurisdictionName;else if(n.includes("BOCA DEL RIO")){const anchor=shape.parentNode,from=all(anchor,"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing","from")[0],row=from&&all(from,"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing","row")[0]?.textContent;value=row==="7"?user.localityName:user.municipalityName;}
  if(nodes.length){nodes[0].textContent=value||"";nodes.slice(1).forEach(e=>e.textContent="")}
  }}
 function form06(doc,n,model,user){const {cell,cells}=prepareSheet(doc),day=model.day,rows=new Map(),allowed=new Set();
@@ -41,12 +44,15 @@ function form06(doc,n,model,user){const {cell,cells}=prepareSheet(doc),day=model
  for(const e of items){const ref=e.form06.split("!")[1],row=coords(ref)[1];if(!row){e.issues.push("Celda 06-P no válida");e.form06="";continue}rows.set(row,(rows.get(row)||0)+1);allowed.add(ref)}
  for(const ref of allowed){const row=coords(ref)[1],total=model.totals[n+"!"+ref];try{if(cells.get(ref)?.textContent.trim())throw Error("06-P: celda ocupada por texto de plantilla "+ref);cell(ref,total)}catch(err){for(const e of items.filter(e=>e.form06===n+"!"+ref)){e.issues.push(err.message);e.form06="";rows.set(row,rows.get(row)-1)}}}
  for(const [r,count] of rows)if(count)cell("Y"+r,count);
+ const demographicRows=new Map();
+ for(const e of items){if(!e.form06||n===5&&coords(e.form06.split("!")[1])[1]>=44)continue;const r=coords(e.form06.split("!")[1])[1];for(const c of ["V","W","X"])if(e.demographics?.[c]){const k=c+r;demographicRows.set(k,(demographicRows.get(k)||0)+1)}}
+ for(const [ref,count] of demographicRows)cell(ref,count);
  cell("A5","UNIDAD: "+user.unitName);cell("B5","CLUES: "+(user.clues||""));cell("D5","JURISDICCIÓN SANITARIA: "+(user.jurisdictionName||""));cell(n===4?"I5":"H5","LOCALIDAD: "+(user.localityName||""));cell(n===4?"N5":"L5","NOMBRE DE LA PERSONA RESPONSABLE: "+user.name);cell("X4","DÍA "+day.slice(8)+"   MES "+day.slice(5,7)+"   AÑO "+day.slice(0,4));setPrint(doc);
 }
 function auditSheet(model,user){const d=parse('<x:worksheet xmlns:x="'+S+'"><x:sheetData/><x:pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/></x:worksheet>'),{cell}=prepareSheet(d);
  const columns=make(d,S,"x:cols");[12,35,35,18,18,18,38,18,80].forEach((w,i)=>columns.append(make(d,S,"x:col",{min:i+1,max:i+1,width:w,customWidth:1})));one(d,S,"sheetData").before(columns);
  const write=(r,values)=>values.forEach((v,i)=>cell(M.col(i+1)+r,v??""));
- write(1,["BETA · CONCILIACIÓN",model.day,user.unitName,user.name]);write(2,["Total de aplicaciones",model.detail.length,"Con 06-P",model.detail.filter(e=>e.form06).length,"Con observación",model.detail.filter(e=>e.issues.length).length]);
+ write(1,["BETA · CONCILIACIÓN",model.day,user.unitName,user.name]);write(2,["Total de aplicaciones",model.detail.length,"Con 06-P",model.detail.filter(e=>e.form06).length,"Con observación",model.detail.filter(e=>e.issues.length).length,"Con Anexo",model.detail.filter(e=>/^1[ABC] /i.test(e.cn)).length]);
  write(3,["ID","Paciente","Vacuna","Dosis","Lote","Caducidad","Anexo / celda","06-P / celda","Observaciones"]);
  model.detail.forEach((e,i)=>write(i+4,[String(e.id),e.patient,e.vaccine,e.dose,e.lot,e.expiry,e.cn,e.form06,e.issues.join(" · ")]));
  return d}
@@ -68,9 +74,10 @@ async function generate(template,model,user){const z=await root.JSZip.loadAsync(
 root.VATRDAxlsx={generate};
 if(!root.document)return;
 function download(bytes,name){const url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)}
-async function run(button){button.disabled=true;const previous=button.textContent;button.textContent="Generando Excel…";try{const day=document.getElementById("vatFormatDate")?.value||root.isoToday?.();const rows=root.VATOfficialFinal.appRows(day,true),u=root.getCurrentUser?.()||root.currentUser||{},user={name:u.name||u.fullName||"Vacunador",unitName:u.unitName||"Unidad BETA",clues:u.clues||"",institutionName:u.institutionName||"",stateName:u.stateName||"",jurisdictionName:u.jurisdictionName||"",municipalityName:u.municipalityName||"",localityName:u.localityName||""};const model=M.plan(rows,root.data.patients,day),response=await fetch("assets/templates/RDA_1A_1B_1C_06P_COMBINADO.xlsx");if(!response.ok)throw Error("Plantilla oficial no disponible");const result=await generate(await response.arrayBuffer(),model,user);
- const issues=model.detail.filter(e=>e.issues.length).length;download(result.bytes,"RDA_BETA_"+day+(issues?"_REVISION":"")+".xlsx");button.textContent=issues?"Descargar Excel · "+issues+" registros para revisar":"Descargar Excel de prueba";
+async function run(button){button.disabled=true;const previous=button.textContent;button.textContent="Generando Excel…";try{const day=document.getElementById("vatFormatDate")?.value||root.isoToday?.();const rows=root.VATOfficialFinal.appRows(day,true),u=root.getCurrentUser?.()||root.currentUser||{},cfg=(root.data.coldChainConfigs||[]).find(c=>u.unitId&&String(c.unitId)===String(u.unitId))||{},i=cfg.identity||cfg.unitIdentity||{},user={name:u.name||u.fullName||"",unitName:u.unitName||i.unitName||cfg.unitName||"",clues:u.clues||i.clues||"",institutionName:u.institutionName||i.institutionName||"",stateName:u.stateName||i.stateName||"",jurisdictionName:u.jurisdictionName||i.jurisdictionName||"",municipalityName:u.municipalityName||i.municipalityName||"",localityName:u.localityName||i.localityName||""};const model=M.plan(rows,root.data.patients,day),response=await fetch("assets/templates/RDA_1A_1B_1C_06P_COMBINADO.xlsx");if(!response.ok)throw Error("Plantilla oficial no disponible");const result=await generate(await response.arrayBuffer(),model,user);
+ const issues=model.detail.filter(e=>e.issues.length).length;if(!user.unitName||!user.clues)alert("Comprueba el nombre y CLUES de la unidad antes de entregar el formato.");download(result.bytes,"RDA_BETA_"+day+(issues?"_REVISION":"")+".xlsx");button.textContent=issues?"Descargar Excel · "+issues+" registros para revisar":"Descargar Excel de prueba";
  }catch(e){console.error(e);alert("No fue posible generar el Excel: "+e.message);button.textContent=previous}finally{button.disabled=false}}
 function inject(){const actions=document.querySelector(".vat55-actions");if(!actions||document.getElementById("vatRdaXlsx"))return;const b=document.createElement("button");b.id="vatRdaXlsx";b.className="btn primary";b.type="button";b.textContent="Descargar RDA Excel (BETA)";b.onclick=()=>run(b);actions.append(b)}
 setInterval(inject,500);
 })(typeof window!=="undefined"?window:globalThis);
+
