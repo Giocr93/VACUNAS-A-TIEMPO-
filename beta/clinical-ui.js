@@ -23,8 +23,19 @@ function refreshPatient(){
  el?.remove();view.prepend(strip);
 }
 function validVials(l,d){try{const info=window.VATWinterProducts?.dose(l,patient(),d);if(info&&!info.allowed)return[];return (vapi()?.availableVials(l,d)||[]).filter(v=>(!info||Number(v.remaining)>=info.units)&&new Date(v.openedAt)<=new Date()&&vapi().state(v).end&&new Date()<vapi().state(v).end)}catch(_){return[]}}
+function reportCategoryUI(r){
+ const M=window.VATRDAmodel, p=patient(),a=M?.age(p?.birth,dateOf(r)), name=vaccine(r), opts=current(r)?M?.reportChoices(name,a)||[]:[];
+ let box=r.querySelector(".vat-beta-report-category");
+ if(!opts.length){box?.remove();return}
+ const sig=JSON.stringify([name,p?.id,opts]);if(box?.dataset.sig===sig)return;
+ if(!box){box=node("label");box.className="field vat-beta-report-category";r.append(box)}
+ box.dataset.sig=sig;box.replaceChildren(node("span","Grupo de reporte 06-P"));
+ const sel=node("select");sel.className="vat-beta-report-group";sel.append(new Option("Sin especificar / revisar",""));
+ opts.forEach(x=>sel.append(new Option(x,x)));sel.addEventListener("change",invalidate);box.append(sel);
+}
 function rowUI(r){
  if(r.dataset.vatSource==="quick")return;
+ reportCategoryUI(r);
  const isCurrent=current(r),f=api()?.family(vaccine(r)),select=lotSelect(r);
  // Only propose a compatible lot already offered by the existing capture engine.
  // Do not replace a manually selected lot or choose between multiple physical vials.
