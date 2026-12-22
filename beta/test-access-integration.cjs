@@ -4,5 +4,9 @@ const root=path.resolve('beta-dist');const server=http.createServer((req,res)=>{
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
 try{const page=await browser.newPage({viewport:{width:1100,height:820}});await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());await page.goto(origin);await page.getByRole('button',{name:'Entrar a unidad de demostración'}).click();await page.getByRole('button',{name:'Gestión de accesos · BETA'}).waitFor({timeout:15000});
 assert.equal(await page.evaluate(()=>VATBetaIdentityCheck.check({pat:'EJEMPLO',mat:'PRUEBA',name:'DEMO EXTERNO',birth:'2020-01-01',curp:''})),'review_required');
+// The pre-existing cold-chain reminder can open at startup. Dismiss via its actual control for this non-clinical test, never bypass the safety check.
+const reminder=page.locator('#vat53Overlay:not(.hidden)');
+if(await reminder.isVisible()){await reminder.getByRole('button',{name:'Cancelar',exact:true}).click();await reminder.waitFor({state:'hidden'});}
 await page.getByRole('button',{name:'Gestión de accesos · BETA'}).click();await page.getByRole('heading',{name:'Gestión de accesos'}).waitFor();await page.getByLabel('Profesional').selectOption('demo-a');await page.getByLabel('Unidad autorizada').selectOption('u-b');await page.getByLabel('Motivo',{exact:true}).fill('Prueba integrada');await page.getByLabel(/Confirmo que/).check();await page.getByRole('button',{name:'Otorgar permiso'}).click();await page.getByText('Permiso otorgado.',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>localStorage.getItem('vat_access_grants')),null);console.log('PASS: full Professional beta entry and synthetic grant, offline identity check');
 }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
+
