@@ -213,6 +213,16 @@ c=replace_once(c," const total=rows.reduce", """ const linked=seen.size,unlinked
  const total=rows.reduce""")
 c=replace_once(c,"${total.total||0} personas censadas","${total.total||0} registrados · ${linked} vinculados · ${unlinked.length} sin sectorizar")
 c=replace_once(c,"La población no vinculada a una vivienda todavía no forma parte de esta tabla.","La fila Sin sectorizar incluye pacientes sin vivienda vinculada; no se les asigna una AGEB ficticia.")
+# BETA census: calendar age, not approximate years, and mobile review worklist.
+c=replace_once(c,"function ageBand(p){const days=ageDays(p);if(days==null)return'unknown';const years=days/365.25;", """function ageBand(p){const raw=String(p?.birth||'');if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(raw))return'unknown';const birth=new Date(raw+'T12:00:00'),now=new Date();if(!Number.isFinite(birth.getTime())||Number(raw.replace(/-/g,''))>now.getFullYear()*10000+(now.getMonth()+1)*100+now.getDate()||birth.getFullYear()!==Number(raw.slice(0,4))||birth.getMonth()+1!==Number(raw.slice(5,7))||birth.getDate()!==Number(raw.slice(8,10)))return'unknown';let years=now.getFullYear()-birth.getFullYear();if(now.getMonth()<birth.getMonth()||(now.getMonth()===birth.getMonth()&&now.getDate()<birth.getDate()))years--;""")
+# Align the population table with the worklist; duplicate/orphan links are review, not a sector.
+c=replace_once(c," const rows=census.areas.map(a=>{const ps=areaPatientIds(a).filter(id=>active.has(String(id))&&!seen.has(String(id)))", """ const review=window.VATCensusReview?.inspect(census,[...active.values()],window.VATUnitContext?.currentUnit?.()||'');
+ const reviewIds=new Set((review?.rows||[]).filter(x=>x.status==='review').map(x=>x.id));if(review){for(const id of active.keys())if(!review.rows.some(x=>x.id===id))active.delete(id);}
+ const rows=(review?.areas||census.areas).map(a=>{const ps=areaPatientIds(a).filter(id=>active.has(String(id))&&!seen.has(String(id))&&!reviewIds.has(String(id)))""")
+c=replace_once(c,"filter(([id])=>!seen.has(id)).map(([,p])=>p);","filter(([id])=>!seen.has(id)&&!reviewIds.has(id)).map(([,p])=>p);")
+c=replace_once(c,"if(unlinked.length)rows.push(pending);","""if(unlinked.length)rows.push(pending);
+ const disputed={...pending,a:{ageb:'Revisar vínculos',sector:'—',locality:'Ubicación duplicada o fuera del catálogo'},total:0,under1:0,one4:0,five9:0,ten19:0,twenty59:0,sixty:0,unknown:0,up:0,follow:0};for(const id of reviewIds){const p=active.get(id);if(p){disputed.total++;disputed[ageBand(p)]++;}}if(disputed.total)rows.push(disputed);""")
+c=replace_once(c,"${unlinked.length} sin sectorizar","${unlinked.length} sin sectorizar · ${disputed.total} por revisar")
 cpath.write_text(c,"utf-8")
 # Complementary timing: load after native engines, without modifying login.
 shutil.copyfile(Path("beta/clinical-timing.js"),OUT/"beta-clinical-timing.js")
@@ -387,6 +397,17 @@ shutil.copytree(Path("beta/access-control"),OUT/"access-control",dirs_exist_ok=T
 shutil.copyfile(Path("beta/access-entry.js"),OUT/"beta-access-entry.js")
 shutil.copyfile(Path("beta/identity-check.js"),OUT/"beta-identity-check.js")
 html=replace_once(html,"</body>",'<script src="beta-identity-check.js?v=1"></script><script src="beta-access-entry.js?v=1"></script></body>')
+# Sectorization review works only on the existing census, no new backend.
+shutil.copyfile(Path("beta/census-worklist.js"),OUT/"beta-census-worklist.js")
+html=replace_once(html,"</body>",'<script src="beta-census-worklist.js?v=1"></script></body>')
+# Do not auto-select a manzana using three streets or prioritize one sector in ambiguous matches.
+ip=OUT/"js/modules/module-77-vat-v1931666-census-clinical-hotfix.js"
+it=ip.read_text("utf-8")
+ia=it.index("function resolveLocal(prefix='p'){")
+ib=it.index("function inegi()",ia)
+it=it[:ia]+"""function resolveLocal(prefix='p'){const a=addr(prefix),t=territoryPrefix(prefix),core=window.VATCensusReview;if(!core||!t.area||!t.block||t.block.value)return false;const wanted=[a.street,a.between1,a.behind,a.between2],u=window.getCurrentUser?.()||window.currentUser||{},c=core.inspect(localState(),[],u.unitId||u.unit_id||''),found=core.matches(wanted,c.blocks,t.area.value);if(found.length!==1){if(found.length>1)updateStatus(prefix,'Varias manzanas coinciden. Confirma el sector manualmente.');return false}const b=found[0];t.area.value=b.areaId;window.vatPatientTCAreaChanged?.(prefix);t.block.value=b.id;window.vatPatientTCBlockChanged?.(prefix);updateStatus(prefix,'Coincidencia de cuatro calles. Confirma la manzana y el número de vivienda antes de guardar.');return true}
+"""+it[ib:]
+ip.write_text(it,"utf-8")
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
