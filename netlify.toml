@@ -1,5 +1,5 @@
 [build]
-  command = "bash bootstrap_build.sh"
+  command = "rm -rf dist && python3 production-rapid/fetch_snapshot.py dist && python3 production-rapid/build_release.py dist"
   publish = "dist"
   functions = "netlify/functions"
 
