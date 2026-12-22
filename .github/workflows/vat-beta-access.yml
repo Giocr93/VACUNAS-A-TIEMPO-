@@ -15,6 +15,16 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 beta/build_beta.py
+      - name: Clinical regression - hepatitis B
+        run: node beta/test-hepb.cjs
+      - name: Clinical regression - historical schedules
+        run: node beta/test-historical-clinical.cjs
+      - name: Clinical regression - lifetime assessment
+        run: node beta/test-lifetime-clinical.cjs
+      - name: Clinical regression - winter campaign
+        run: node beta/test-winter.cjs
+      - name: RDA validation
+        run: node beta/test-rda-rules.cjs
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
       - run: |
           if command -v google-chrome >/dev/null; then
