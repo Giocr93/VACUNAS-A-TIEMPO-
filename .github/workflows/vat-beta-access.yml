@@ -1,0 +1,25 @@
+name: VAT Profesional isolated access integration
+on:
+  push:
+    branches: ['pruebas-vat-profesional-v2.3.4.37']
+    paths: ['beta/**','.github/workflows/vat-beta-access.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 beta/build_beta.py
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+      - run: |
+          if command -v google-chrome >/dev/null; then
+            CHROMIUM_PATH=$(command -v google-chrome) node beta/test-access-integration.cjs
+          else
+            npx playwright install --with-deps chromium
+            node beta/test-access-integration.cjs
+          fi

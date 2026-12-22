@@ -227,7 +227,7 @@ from patch_winter import apply as apply_winter
 html=apply_winter(OUT,html,replace_once)
 # Rapid capture and daily print pagination on the isolated BETA only.
 shutil.copyfile(Path("beta/rapid-capture.js"),OUT/"beta-rapid-capture.js")
-html=replace_once(html,"</body>",'<script src="beta-rapid-capture.js?v=7"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-rapid-capture.js?v=8"></script></body>')
 g=gate_path.read_text("utf-8")
 g=replace_once(g,"screening:{covidRisk:", "screening:{reportGroup:x.mode==='current'?(x.row?.querySelector('.vat-beta-report-group')?.value||''):'',covidRisk:")
 g=replace_once(g,"vaccinatorEmail:activeUser.email||'',createdAt:", "vaccinatorEmail:activeUser.email||'',unitId:activeUser.unitId||activeUser.unit||'',createdAt:")
@@ -382,11 +382,17 @@ hist_gate.write_text(hg,"utf-8")
 shutil.copytree(Path("beta/bridge-ui"),OUT/"bridge-ui",dirs_exist_ok=True,ignore=shutil.ignore_patterns("*.test.cjs","*.md"))
 shutil.copyfile(Path("beta/bridge-entry.js"),OUT/"beta-bridge-entry.js")
 html=replace_once(html,"</body>",'<script src="beta-bridge-entry.js?v=1"></script></body>')
+# Access management and duplicate-check demonstrations, exclusively offline.
+shutil.copytree(Path("beta/access-control"),OUT/"access-control",dirs_exist_ok=True)
+shutil.copyfile(Path("beta/access-entry.js"),OUT/"beta-access-entry.js")
+shutil.copyfile(Path("beta/identity-check.js"),OUT/"beta-identity-check.js")
+html=replace_once(html,"</body>",'<script src="beta-identity-check.js?v=1"></script><script src="beta-access-entry.js?v=1"></script></body>')
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
 assert "vatDemoEnter" in (OUT/AUTH).read_text("utf-8")
 print("Isolated static BETA assembled; browser functional validation still required.")
+
 
 
 

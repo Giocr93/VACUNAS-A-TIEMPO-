@@ -247,6 +247,11 @@ function openScreen(){if(!isPatientHome()||get("vatRapidPanel"))return false;
   }
   changeMode(false);msg.textContent="Posible duplicado. Confirma la identidad antes de seleccionar el expediente existente.";results.replaceChildren(...found.map(result));return
  }
+ // Isolated demonstration: cross-unit match returns a status only, never a foreign record.
+ const cross=root.VATBetaIdentityCheck?.check(p);
+ if(cross==='review_required'){feedback("Posible coincidencia en otra unidad ficticia. Verifica la identidad y solicita conciliación; no se creó un expediente.");return}
+ if(cross==='invalid_identity'){feedback("Revisa la identidad del paciente.");return}
+ if(cross!=='no_exact_match'){feedback("No está disponible la comprobación de identidad de la BETA. No se guardó el paciente.");return}
  const u=user();Object.assign(p,{id:Date.now(),globalPatientId:root.crypto?.randomUUID?.(),registeredUnitId:u.unitId||"",registeredUnitName:u.unitName||"",registeredById:u.id||u.userId||"",registeredByName:u.name||u.fullName||"",registeredAt:new Date().toISOString(),healthCoverageCode:codes[p.healthCoverage],rapidRegistration:true,whatsappConsent:false,phone:"",guardian:""});
  const outcome=await persistRapidPatient(D(),p,typeof root.save==="function"?()=>root.save():null,storedPatient);
  if(!outcome.ok){feedback(outcome.reason);return}
