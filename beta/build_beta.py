@@ -440,6 +440,20 @@ it=replace_once(it,"cache:inegi,resolveLocal,","cache:inegi,streetsForGeometry,i
 ip.write_text(it,"utf-8")
 shutil.copyfile(Path("beta/inegi-map.js"),OUT/"beta-inegi-map.js")
 html=replace_once(html,"</body>",'<script src="beta-inegi-map.js?v=1"></script></body>')
+# Shared unit address catalogue in BETA, with free text kept in both registration flows.
+shutil.copyfile(Path("beta/address-catalog.js"),OUT/"beta-address-catalog.js")
+html=replace_once(html,"</body>",'<script src="beta-address-catalog.js?v=1"></script></body>')
+rp=OUT/"beta-rapid-capture.js"
+rt=rp.read_text("utf-8")
+rt=replace_once(rt,"const activeNeighborhoodCatalog=()=>{const u=user();return neighborhoodCatalog(u.unitId||u.unit_id,D().rapidNeighborhoodCatalogByUnit)};","const activeNeighborhoodCatalog=()=>{const u=user();return root.VATAddressCatalog?.names('colonies')||neighborhoodCatalog(u.unitId||u.unit_id,D().rapidNeighborhoodCatalogByUnit)};")
+rt=replace_once(rt,'suggestions=neighborhoodMatches(all?"":input.value,activeNeighborhoodCatalog());','suggestions=root.VATAddressCatalog?.match("colonies",all?"":input.value)||neighborhoodMatches(all?"":input.value,activeNeighborhoodCatalog());')
+rt=replace_once(rt,"p.addressNeighborhood=normalizeNeighborhood(p.addressNeighborhood,activeNeighborhoodCatalog());","p.addressNeighborhood=root.VATAddressCatalog?.canonical('colonies',p.addressNeighborhood)||normalizeNeighborhood(p.addressNeighborhood,activeNeighborhoodCatalog());p.addressStreet=root.VATAddressCatalog?.canonical('streets',p.addressStreet)||p.addressStreet;")
+rp.write_text(rt,"utf-8")
+html=replace_once(html,"beta-rapid-capture.js?v=8","beta-rapid-capture.js?v=9")
+ip=OUT/"js/modules/module-77-vat-v1931666-census-clinical-hotfix.js"
+it=ip.read_text("utf-8")
+it=replace_once(it,"return{street:g('Street'),ext:g('Number'),neighborhood:g('Neighborhood'),municipality:g('Municipality'),state:g('State'),postal:g('Postal'),between1:g('Between1'),between2:g('Between2'),behind:g('Behind')}","const c=(k,t)=>window.VATAddressCatalog?.canonical(k,t)||t;return{street:c('streets',g('Street')),ext:g('Number'),neighborhood:c('colonies',g('Neighborhood')),municipality:g('Municipality'),state:g('State'),postal:g('Postal'),between1:c('streets',g('Between1')),between2:c('streets',g('Between2')),behind:c('streets',g('Behind'))}")
+ip.write_text(it,"utf-8")
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
