@@ -408,6 +408,38 @@ ib=it.index("function inegi()",ia)
 it=it[:ia]+"""function resolveLocal(prefix='p'){const a=addr(prefix),t=territoryPrefix(prefix),core=window.VATCensusReview;if(!core||!t.area||!t.block||t.block.value)return false;const wanted=[a.street,a.between1,a.behind,a.between2],u=window.getCurrentUser?.()||window.currentUser||{},c=core.inspect(localState(),[],u.unitId||u.unit_id||''),found=core.matches(wanted,c.blocks,t.area.value);if(found.length!==1){if(found.length>1)updateStatus(prefix,'Varias manzanas coinciden. Confirma el sector manualmente.');return false}const b=found[0];t.area.value=b.areaId;window.vatPatientTCAreaChanged?.(prefix);t.block.value=b.id;window.vatPatientTCBlockChanged?.(prefix);updateStatus(prefix,'Coincidencia de cuatro calles. Confirma la manzana y el número de vivienda antes de guardar.');return true}
 """+it[ib:]
 ip.write_text(it,"utf-8")
+# INEGI BETA: individual confirmed association, preserve validated streets and large public geometry cache.
+ip=OUT/"js/modules/module-77-vat-v1931666-census-clinical-hotfix.js"
+it=ip.read_text("utf-8")
+it=replace_once(it,"function inegi(){try{return JSON.parse(localStorage.getItem(INEGI_KEY)||'null')}catch(_){return null}}", """let inegiMemory=null;
+function inegi(){if(inegiMemory)return inegiMemory;try{return JSON.parse(localStorage.getItem(INEGI_KEY)||'null')}catch(_){return null}}
+async function storeInegi(payload){inegiMemory=payload;try{localStorage.setItem(INEGI_KEY,JSON.stringify(payload));return true}catch(_){}try{if(window.VATStorage?.put){await window.VATStorage.put(INEGI_KEY,payload,{entity:'publicInegiGeometry'});return true}}catch(_){}return false}
+async function recoverInegi(){try{const d=await window.VATStorage?.get?.(INEGI_KEY);if(d?.geometries?.length&&(!inegi()?.at||String(d.at)>String(inegi().at))){inegiMemory=d;fillDatalists()}}catch(_){}}
+setTimeout(recoverInegi,200);
+""")
+it=replace_once(it,"localStorage.setItem(INEGI_KEY,JSON.stringify(payload));fillDatalists();updateStatus(prefix,", "const persisted=await storeInegi(payload);fillDatalists();updateStatus(prefix,")
+it=replace_once(it,'return payload}catch(e){const old=inegi();', "if(!persisted)updateStatus(prefix,'INEGI disponible en esta sesión; el dispositivo no pudo guardar la copia para uso sin conexión.');return payload}catch(e){const old=inegi();")
+# Never guess a full INEGI key or change an existing street boundary from a background refresh.
+ia=it.index("function linkManualBlock(b,d=inegi()){")
+ib=it.index("function entryForLocalBlock",ia)
+it=it[:ia]+"""function linkManualBlock(b,d=inegi()){if(!b?.inegiMapValidated||!b.inegiGeoKey)return null;return (d?.geometries||[]).find(g=>String(g.geoKey)===String(b.inegiGeoKey))||null}
+"""+it[ib:]
+ia=it.index("function applyInegiToLocal(d={blocks:{}}){")
+ib=it.index("function fillDatalists()",ia)
+it=it[:ia]+"""function applyInegiToLocal(){const st=localState(),api=window.VATTerritorialCensus,bs=st.blocks||[];return{filled:bs.filter(b=>api?.blockConfigured?.(b)).length,partial:bs.filter(b=>!api?.blockConfigured?.(b)).length,total:bs.length,ambiguous:bs.filter(b=>b.inegiNeedsSectorDisambiguation).length,manual:bs.filter(b=>b.boundarySource==='MANUAL').length}}
+"""+it[ib:]
+# Legacy sequential assignment is superseded by explicit one-to-one binding.
+ia=it.index("function mapSave(){")
+ib=it.index("function openMapSelector(",ia)
+it=it[:ia]+"""function mapSave(){window.VATInegiMapBETA?.open?.(window.__vatInegiMapState?.areaId);document.getElementById('vatInegiMapModal')?.remove()}
+"""+it[ib:]
+ia=it.index("function streetsForGeometry(")
+it=it[:ia]+"""async function importMunicipalGeoJSON(mz,roads){const mf=featureList(mz),rf=featureList(roads),prefix=ENT+MUN;if(!mf.length||!rf.length)throw Error('Selecciona los dos archivos GeoJSON del municipio.');if(mf.some(f=>!String(prop(f,'cvegeo','cve_geo')).startsWith(prefix)))throw Error('Las manzanas no corresponden a Boca del Río.');if(rf.some(f=>{const k=String(prop(f,'cvegeo','cve_geo')),e=String(prop(f,'cve_ent')),m=String(prop(f,'cve_mun'));return k?!k.startsWith(prefix):!(e.padStart(2,'0')===ENT&&m.padStart(3,'0')===MUN)}))throw Error('Las vialidades no corresponden a Boca del Río.');const d=buildInegiPayload(mz,roads);if(!cacheHealthy(d))throw Error('El catálogo es incompleto; no se reemplazó el anterior.');d.source='GeoJSON municipal importado por personal · verificar procedencia INEGI';await storeInegi(d);fillDatalists();return d}
+"""+it[ia:]
+it=replace_once(it,"cache:inegi,resolveLocal,","cache:inegi,streetsForGeometry,importMunicipalGeoJSON,resolveLocal,")
+ip.write_text(it,"utf-8")
+shutil.copyfile(Path("beta/inegi-map.js"),OUT/"beta-inegi-map.js")
+html=replace_once(html,"</body>",'<script src="beta-inegi-map.js?v=1"></script></body>')
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
