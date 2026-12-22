@@ -454,6 +454,45 @@ ip=OUT/"js/modules/module-77-vat-v1931666-census-clinical-hotfix.js"
 it=ip.read_text("utf-8")
 it=replace_once(it,"return{street:g('Street'),ext:g('Number'),neighborhood:g('Neighborhood'),municipality:g('Municipality'),state:g('State'),postal:g('Postal'),between1:g('Between1'),between2:g('Between2'),behind:g('Behind')}","const c=(k,t)=>window.VATAddressCatalog?.canonical(k,t)||t;return{street:c('streets',g('Street')),ext:g('Number'),neighborhood:c('colonies',g('Neighborhood')),municipality:g('Municipality'),state:g('State'),postal:g('Postal'),between1:c('streets',g('Between1')),between2:c('streets',g('Between2')),behind:c('streets',g('Behind'))}")
 ip.write_text(it,"utf-8")
+# Household record preserves existing census homes and patient identity.
+shutil.copyfile(Path("beta/census-households.js"),OUT/"beta-census-households.js")
+html=replace_once(html,"</body>",'<script src="beta-census-households.js?v=1"></script></body>')
+hp=OUT/"js/modules/module-66-vat-v193164-territorial-census.js"
+ht=hp.read_text("utf-8")
+# Never prune a saved empty home or family metadata when reducing the expected count.
+ht=replace_once(ht,"||h.lot||h.notes||visitsByHome.has(h.id)","||!h.placeholder||h.reportedResidents!=null||(h.families||[]).length||h.lot||h.notes||visitsByHome.has(h.id)")
+ht=replace_once(ht,"x.inegiNeedsSectorDisambiguation=false;try{window.VATINEGI", "x.inegiNeedsSectorDisambiguation=false;x.inegiNeedsReview=false;try{window.VATINEGI")
+# Existing assignment API is also used from the expediente: reject duplicate or foreign links and retain families on same-home edits.
+ha=ht.index("function assignPatient(patientId,")
+hb=ht.index("window.vatTCLinkFromCare",ha)
+ht=ht[:ha]+"""function assignPatient(patientId,areaId,blockId,homeNumber,streets=[],activity='Vinculación desde expediente'){
+ patientId=String(patientId||'');homeNumber=Number(homeNumber);
+ if(!patientId||!areaId||!blockId||!Number.isSafeInteger(homeNumber)||homeNumber<1||homeNumber>9999)throw Error('Selecciona AGEB/sector, manzana y consecutivo entero de vivienda.');
+ const u=window.VATUnitContext?.currentUnit?.()||'',rows=window.data?.patients||[],review=window.VATCensusReview?.inspect(census,rows,u),r=review?.rows.find(x=>x.id===patientId),pp=rows.find(x=>String(x.id)===patientId);
+ if(!u||!r||!pp||r.status==='review')throw Error('Paciente o vínculo requiere revisión en la unidad activa.');
+ const b=census.blocks.find(x=>x.id===blockId),a=census.areas.find(x=>x.id===areaId);
+ if(!a||!b||b.areaId!==areaId||!review.byBlock.has(String(blockId)))throw Error('La manzana no corresponde al AGEB/sector o unidad.');
+ const matches=census.homes.filter(x=>x.blockId===blockId&&Number(x.consecutive)===homeNumber);
+ if(matches.length>1)throw Error('Hay viviendas duplicadas en esta manzana.');
+ let h=matches[0];if(h&&((h.unitId&&String(h.unitId)!==String(u))||!['0','1','2','6'].includes(String(h.status||'0'))))throw Error('Revisa el tipo de inmueble o la unidad de la vivienda.');
+ const previous=assignmentFor(patientId),moving=previous&&previous.home.id!==h?.id;
+ if(moving&&!window.confirm('El paciente ya está vinculado a otra vivienda. ¿Confirmas actualizar su domicilio censal y retirarlo del grupo familiar anterior?'))throw Error('No se modificó la ubicación censal.');
+ if(b.inegiNeedsReview||b.inegiNeedsSectorDisambiguation)throw Error('Confirma la delimitación de esta manzana desde el Censo.');
+ const snapB={...b},oldH=h?{...h}:null,prevH=moving?{...previous.home}:null,snapP={...pp},visLen=census.visits.length,created=!h;
+ function restore(obj,snap){for(const k of Object.keys(obj))if(!(k in snap))delete obj[k];Object.assign(obj,snap)}
+ if(!blockConfigured(b)){if(streets.length!==4||!streets.every(realStreet)||!window.VATCensusReview.signature(streets))throw Error('Captura y confirma cuatro calles distintas en la manzana.');setBlockStreets(b,streets)}
+ if(!h){h={id:uid('home'),unitId:u,blockId,consecutive:homeNumber,lot:'',status:'1',patientIds:[],placeholder:false};census.homes.push(h)}
+ if(moving){previous.home.patientIds=(previous.home.patientIds||[]).filter(id=>String(id)!==patientId);previous.home.families=(previous.home.families||[]).map(f=>({...f,patientIds:(f.patientIds||[]).filter(id=>String(id)!==patientId)}))}
+ h.patientIds=[...new Set([...(h.patientIds||[]).map(String),patientId])];h.placeholder=false;if(h.status==='0')h.status='1';b.totalHomes=Math.max(Number(b.totalHomes)||0,homeNumber);
+ if(!previous||moving)census.visits.push({id:uid('visit'),homeId:h.id,date:today(),activity,kind:'identity_link',notes:'Paciente vinculado a su ubicación censal.',createdAt:new Date().toISOString()});
+ function rollback(){restore(b,snapB);if(created)census.homes=census.homes.filter(x=>x!==h);else restore(h,oldH);if(moving)restore(previous.home,prevH);census.visits.length=visLen;restore(pp,snapP)}
+ if(!persist()){rollback();throw Error('No se guardó la ubicación censal.')}
+ Object.assign(pp,{ageb:a.ageb||'',censusAgeb:a.ageb||'',sector:a.sector||'',censusSector:a.sector||'',manzana:b.code||'',blockCode:b.code||'',casa:homeNumber,homeNumber,censusLocationUpdatedAt:new Date().toISOString()});
+ try{if(typeof window.save!=='function'||window.save()===false)throw Error('No se guardó el expediente.')}catch(e){rollback();if(!persist())throw Error('Revisa el almacenamiento: no se pudo revertir el vínculo censal.');throw Error('No se guardó el expediente; vínculo censal revertido.')}
+ return assignmentFor(patientId);
+}
+"""+ht[hb:]
+hp.write_text(ht,"utf-8")
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
