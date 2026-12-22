@@ -1,0 +1,30 @@
+name: VAT production rapid capture dry run
+on:
+  push:
+    branches: ['pruebas-vat-profesional-v2.3.4.37']
+    paths: ['production-rapid/**','.github/workflows/vat-production-rapid.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          python3 production-rapid/fetch_snapshot.py production-rapid/verified
+          python3 production-rapid/build_release.py production-rapid/verified
+          node --check production-rapid/verified/js/modules/module-107-vat-rapid-production.js
+          node --check production-rapid/verified/js/modules/module-100-vat-v2349-core-recovery.js
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+      - run: |
+          python3 -m http.server 8891 --bind 127.0.0.1 --directory production-rapid/verified &
+          if command -v google-chrome >/dev/null; then
+            CHROMIUM_PATH=$(command -v google-chrome) node production-rapid/test-rapid.cjs
+          else
+            npx playwright install --with-deps chromium
+            node production-rapid/test-rapid.cjs
+          fi
