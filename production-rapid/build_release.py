@@ -8,7 +8,7 @@ p=out/'js/modules/module-100-vat-v2349-core-recovery.js'
 s=p.read_text()
 s=once(s,"function stableAddPatient(){\n  if(window.__vat23412PatientBusy)return false;","function stableAddPatient(){\n  if(window.__vat23412PatientBusy)return false;\n  const rapidTicket=window.VATRapidProduction?.captureTicket?.();\n  const rapidError=window.VATRapidProduction?.validate?.();if(rapidError){message(rapidError);return false}")
 s=once(s,"censusPending:true};","censusPending:true,...(rapidTicket?window.VATRapidProduction.fields():{})};")
-s=once(s,"setTimeout(()=>window.patientRecord?.(p.id),180);return true;","setTimeout(()=>{if(rapidTicket){if(window.VATRapidProduction?.afterRegistration?.(p,rapidTicket))return;return;}window.patientRecord?.(p.id)},180);return true;")
+s=once(s,"setTimeout(()=>window.patientRecord?.(p.id),180);return true;","if(rapidTicket){window.VATRapidProduction?.afterRegistration?.(p,rapidTicket);return true;}setTimeout(()=>window.patientRecord?.(p.id),180);return true;")
 p.write_text(s)
 shutil.copyfile(root/'rapid-production.js',out/'js/modules/module-107-vat-rapid-production.js')
 p=out/'index.html';s=p.read_text();s=once(s,'module-100-vat-v2349-core-recovery.js?v=2.3.4.22','module-100-vat-v2349-core-recovery.js?v=2.3.4.38');s=once(s,'</body></html>','<script src="js/modules/module-107-vat-rapid-production.js?v=2.3.4.38"></script></body></html>');p.write_text(s)
