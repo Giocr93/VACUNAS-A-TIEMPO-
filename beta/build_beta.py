@@ -493,6 +493,23 @@ ht=ht[:ha]+"""function assignPatient(patientId,areaId,blockId,homeNumber,streets
 }
 """+ht[hb:]
 hp.write_text(ht,"utf-8")
+# Population dashboard: remove the duplicate legacy analytics with misleading denominators.
+shutil.copyfile(Path("beta/census-population.js"),OUT/"beta-census-population.js")
+html=replace_once(html,"</body>",'<script src="beta-census-population.js?v=1"></script></body>')
+cp=OUT/"js/modules/module-66-vat-v193164-territorial-census.js"
+ct=cp.read_text("utf-8")
+ca=ct.index("function populationMatrix(){")
+cb=ct.index("function summary(){",ca)
+ct=ct[:ca]+"""function populationMatrix(){return '<section class="card" id="vatCensusPopulationBETA"><p>Calculando población de la unidad…</p></section>'}
+function analytics(){return ''}
+"""+ct[cb:]
+# The household module already renders the validated block metrics, so avoid duplicate old counters.
+ca=ct.index("function summary(){")
+cb=ct.index("function rotatedStreets",ca)
+# Keep helpers between summary and rotatedStreets, if present.
+ce=ct.index("\n",ca)
+ct=ct[:ca]+"function summary(){return ''}"+ct[ce:]
+cp.write_text(ct,"utf-8")
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
