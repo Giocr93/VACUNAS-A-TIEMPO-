@@ -1,7 +1,8 @@
 """Build only the isolated, synthetic-data VAT preview. Fail closed."""
-import hashlib, re, shutil
+import hashlib, re, shutil, time
 from pathlib import Path
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urljoin
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
@@ -20,9 +21,9 @@ CLOUD="js/modules/module-16-vat-h5s3-supabase-cloud.js"
 AUTH="js/modules/module-18-vat-v19302-offline-auth.js"
 ACCESS="js/modules/module-21-vat-v1915-access-updates.js"
 GATE="js/modules/module-72-vat-v1931651-clinical-safety-gate.js"
-def fetch(path):
+def fetch_once(path):
     u=urljoin(BASE,path)
-    with urlopen(Request(u,headers={"User-Agent":"VAT-isolated-beta/1","Accept-Encoding":"identity"}),timeout=35) as r:
+    with urlopen(Request(u,headers={"User-Agent":"VAT-isolated-beta/1","Accept-Encoding":"identity"}),timeout=60) as r:
         if urlsplit(r.geturl()).netloc!=urlsplit(BASE).netloc:
             raise ValueError("Unexpected redirect "+path)
         b=r.read()
@@ -31,6 +32,20 @@ def fetch(path):
     if path in HASHES and hashlib.sha256(b).hexdigest()!=HASHES[path]:
         raise ValueError("Snapshot integrity mismatch: "+path)
     return b
+def fetch(path):
+    for attempt in range(3):
+        try:
+            return fetch_once(path)
+        except HTTPError as exc:
+            if exc.code not in (408, 429, 500, 502, 503, 504):
+                raise
+            error=exc
+        except (TimeoutError, URLError, ConnectionError) as exc:
+            error=exc
+        if attempt == 2:
+            raise RuntimeError("Snapshot download failed: "+path) from error
+        print("Retrying snapshot asset: "+path, flush=True)
+        time.sleep(2**attempt)
 def safe(path):
     return bool(re.fullmatch(r"(?:js|css|icons|assets|clues)/[A-Za-z0-9_./-]+|clues-picker\.js|version\.json|index\.html",path)) and ".." not in path
 def replace_once(s,old,new):
