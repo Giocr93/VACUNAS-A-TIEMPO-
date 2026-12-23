@@ -22,6 +22,8 @@ jobs:
           node --check release-dist/js/modules/module-100-vat-v2349-core-recovery.js
           for f in release-dist/js/modules/module-{38,39,72}-*.js; do node --check "$f"; done
           node production-rapid/test-clinical.cjs
+          for f in release-dist/js/modules/module-{108,109,110}-*.js; do node --check "$f"; done
+          node production-rapid/test-history.cjs
           python3 consolidation/qa_beta_local.py verified-base
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1 jszip@3.10.1 xml-js@1.6.11
       - run: |

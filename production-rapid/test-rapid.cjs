@@ -59,5 +59,31 @@ console.log('PASS: production CURP and catalog core; strict unit and explicit al
  const state=await page.evaluate(()=>({opened:window.__opened,rows:window.data.patients,stored:JSON.parse(localStorage.getItem('vat_v1_data')||'{}').patients}));
  const row=state.rows.find(x=>x.name==='Caso');assert(row,'native save missing');assert.equal(row.healthCoverageCode,'1');assert.equal(row.addressStreet,'Calle ficticia');assert.equal(row.censusPending,true);assert.equal(row.curp,'');assert.equal(row.provisionalCurp,draft);assert.equal(row.curpStatus,'provisional');assert.equal(row.addressNeighborhood,'Lomas 4');assert(!String(row._syncId).includes(draft));assert.equal(state.opened,row.id);assert(state.stored.some(x=>x.id===row.id));assert.equal(state.rows.filter(x=>x.name==='Caso').length,1);
  console.log('PASS: native local save, coverage, address, no census reassignment, direct vaccination launch; foreign unit excluded. External calls blocked:',external);
+ // Native patient record: both history panels stay collapsed and do not remount the cartilla.
+ await page.evaluate(()=>{
+  const p={id:333,pat:'Caso',mat:'Ficticio',name:'Historial',birth:'2016-01-01',sex:'Masculino',registeredUnitId:'test-unit'};
+  window.data.patients.push(p);
+  window.data.vaccinations.push({id:1234,patientId:333,vaccine:'BCG',dose:'Única',date:'2016-01-15',lot:'TEST'});
+  window.data.vaccinations.push({id:1235,patientId:333,vaccine:'Td',dose:'Primera',date:'2026-01-15',lot:'TEST'});
+  window.data.vaccinations.push({id:1236,patientId:222,vaccine:'INTRUSO',dose:'Primera',date:'2017-01-15'});
+  document.getElementById('title').textContent='Pacientes';
+  window.patientRecord(333);
+ });
+ const history=page.locator('.vat-history-panel'),integral=page.locator('.vat-integral-panel');
+ await history.waitFor({timeout:10000});assert.equal(await history.getAttribute('open'),null);assert.equal(await integral.getAttribute('open'),null);
+ await history.locator('summary').first().click();
+ await history.getByRole('button',{name:'Adolescencia · 10–19 años · actual'}).click();
+ await history.getByText('Td',{exact:true}).waitFor();
+ assert.equal(await history.getByText('INTRUSO',{exact:true}).count(),0);
+ await history.getByRole('button',{name:'Niñez · 0–9 años'}).click();
+ await history.getByText('BCG',{exact:true}).waitFor();
+ await history.getByText('Revisar o registrar dictamen profesional',{exact:true}).click();
+ await history.locator('[data-vat-history-review-status]').selectOption('unknown');
+ await history.locator('[data-vat-history-review-source]').selectOption('Cartilla física revisada');
+ await history.locator('[data-vat-history-review-confirm]').check();
+ await history.getByRole('button',{name:'Guardar revisión'}).click();
+ await integral.getByText('Evaluación integral · Información insuficiente',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('vat_v1_data')).patients.find(p=>p.id===333).clinicalProfile.historicalReviews[0].status),'unknown');
+ console.log('PASS: native patient record, collapsed history and evaluation, stages, persistent professional review; no foreign history.');
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)})

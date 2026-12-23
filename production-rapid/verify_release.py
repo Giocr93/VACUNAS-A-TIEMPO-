@@ -9,6 +9,8 @@ changed={'index.html','vacunas_a_tiempo.html','service-worker.js','version.json'
 from patch_clinical_safety import MODULES
 changed.update('js/modules/'+m for m in MODULES)
 added={'Vacunas_a_Tiempo.html','js/modules/module-107-vat-rapid-production.js'}
+from patch_history import MODULES as HISTORY_MODULES
+added.update("js/modules/"+m for m in HISTORY_MODULES)
 actual={p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()}
 assert actual==set(manifest)|added, (actual-set(manifest)-added,set(manifest)-actual)
 for p,h in manifest.items():
@@ -20,6 +22,9 @@ for alias in ('Vacunas_a_Tiempo.html','vacunas_a_tiempo.html'):
 assert html.count('module-57-vat-v193151-curp-provisional.js?v=2.3.4.39')==1
 assert "classList.contains('vat-rapid-new'))return ''" in (out/'js/modules/module-57-vat-v193151-curp-provisional.js').read_text()
 assert html.count('module-107-vat-rapid-production.js?v=2.3.4.39')==1
+for m in HISTORY_MODULES:
+    assert html.count(m+"?v=2.3.4.39")==1
+    assert m+"?v=2.3.4.39" in (out/"service-worker.js").read_text()
 assert "service-worker.js?v=2.3.4.39" in html
 assert "vatDemoEnter" not in html and "beta-demo-data.js" not in html
 assert "const CACHE_NAME='vat-v2.3.4.39'" in (out/'service-worker.js').read_text()
