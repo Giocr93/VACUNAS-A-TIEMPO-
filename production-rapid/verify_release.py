@@ -5,7 +5,7 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit
 out=Path(sys.argv[1])
 manifest=json.loads(Path(__file__).with_name('snapshot.json').read_text())
-changed={'index.html','vacunas_a_tiempo.html','service-worker.js','version.json','js/modules/module-100-vat-v2349-core-recovery.js'}
+changed={'index.html','vacunas_a_tiempo.html','service-worker.js','version.json','js/modules/module-100-vat-v2349-core-recovery.js','js/modules/module-57-vat-v193151-curp-provisional.js'}
 added={'Vacunas_a_Tiempo.html','js/modules/module-107-vat-rapid-production.js'}
 actual={p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()}
 assert actual==set(manifest)|added, (actual-set(manifest)-added,set(manifest)-actual)
@@ -15,6 +15,8 @@ for p,h in manifest.items():
 html=(out/'index.html').read_text()
 for alias in ('Vacunas_a_Tiempo.html','vacunas_a_tiempo.html'):
     assert (out/alias).read_text()==html
+assert html.count('module-57-vat-v193151-curp-provisional.js?v=2.3.4.39')==1
+assert "classList.contains('vat-rapid-new'))return ''" in (out/'js/modules/module-57-vat-v193151-curp-provisional.js').read_text()
 assert html.count('module-107-vat-rapid-production.js?v=2.3.4.39')==1
 assert "service-worker.js?v=2.3.4.39" in html
 assert "vatDemoEnter" not in html and "beta-demo-data.js" not in html
