@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 out=Path(sys.argv[1])
 manifest=json.loads(Path(__file__).with_name('snapshot.json').read_text())
 changed={'index.html','vacunas_a_tiempo.html','service-worker.js','version.json','js/modules/module-100-vat-v2349-core-recovery.js','js/modules/module-57-vat-v193151-curp-provisional.js'}
+from patch_clinical_safety import MODULES
+changed.update('js/modules/'+m for m in MODULES)
 added={'Vacunas_a_Tiempo.html','js/modules/module-107-vat-rapid-production.js'}
 actual={p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()}
 assert actual==set(manifest)|added, (actual-set(manifest)-added,set(manifest)-actual)
@@ -23,4 +25,4 @@ assert "vatDemoEnter" not in html and "beta-demo-data.js" not in html
 assert "const CACHE_NAME='vat-v2.3.4.39'" in (out/'service-worker.js').read_text()
 assert "const VERSION='2.3.4.39'" in (out/'js/modules/module-100-vat-v2349-core-recovery.js').read_text()
 assert json.loads((out/'version.json').read_text())['version']=='2.3.4.39'
-print('PASS: pinned assets, unchanged auth/cloud/sync/clinical gate, consistent version and entry URLs, no demo files.')
+print('PASS: pinned assets, unchanged auth/cloud/sync; allowlisted clinical modules, consistent version and entry URLs, no demo files.')
