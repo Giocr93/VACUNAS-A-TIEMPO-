@@ -1,0 +1,61 @@
+\set ON_ERROR_STOP on
+-- Disposable postgres17, synthetic fixtures only.
+do $$ begin if current_database()<>'vat_national_test' then raise exception 'Synthetic database required';end if;end $$;
+create role anon;
+create role authenticated;
+create schema auth;
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)$$;
+create table auth.sessions(id uuid primary key,user_id uuid,not_after timestamptz);
+create table public.units(id uuid primary key,active boolean);
+create table public.profiles(id uuid primary key,unit_id uuid,active boolean,role text);
+create table public.patients(id uuid primary key,unit_id uuid,registered_unit_id uuid,merged_into_patient_id uuid,deleted boolean,curp text,birth_date date,first_name text,paternal_surname text,maternal_surname text,sex text);
+create table public.vaccinations(id uuid primary key,patient_id uuid,unit_id uuid,vaccine_code text,dose_code text,application_date date,lot_number text,source text,deleted boolean);
+insert into public.units values ('00000000-0000-0000-0000-000000000001',true),('00000000-0000-0000-0000-000000000002',true);
+insert into public.profiles values ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001',true,'enfermeria'),('10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000002',true,'enfermeria'),('10000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000002',true,'familiar');
+insert into auth.sessions values ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',null),('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002',null),('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003',null);
+insert into public.patients values ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001',null,false,'TEST200101HXXABC00','2001-01-01','Paciente','Prueba','Ficticia','M');
+insert into public.vaccinations values ('40000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','DEMO','1','2020-01-01','LOTE-FICTICIO','test',false);
+\ir 001-national-access-candidate.sql
+do $$ begin
+ if has_function_privilege('anon','public.vat_national_find(text,date,boolean)','execute') or has_table_privilege('authenticated','vat_national.consents','select') then raise exception 'Unexpected privilege';end if;
+end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+select set_config('request.jwt.claims','{"session_id":"20000000-0000-0000-0000-000000000002"}',false);
+do $$ begin
+ if (public.vat_national_find('TEST200101HXXABC00','2001-01-01',true)->>'available')::boolean then raise exception 'Consent bypass';end if;
+ begin perform public.vat_national_record_consent('30000000-0000-0000-0000-000000000001',true,'vat-national-draft-1','synthetic-ref-001','titular');raise exception 'Foreign grant';exception when insufficient_privilege then null;end;
+end $$;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claims','{"session_id":"20000000-0000-0000-0000-000000000001"}',false);
+select public.vat_national_record_consent('30000000-0000-0000-0000-000000000001',true,'vat-national-draft-1','synthetic-ref-001','titular');
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+select set_config('request.jwt.claims','{"session_id":"20000000-0000-0000-0000-000000000002"}',false);
+do $$ declare x jsonb; e uuid; d jsonb; begin
+ x:=public.vat_national_find('TEST200101HXXABC00','2001-01-01',true);
+ if x->>'available'<>'true' then raise exception 'Cross-unit nurse denied';end if;
+ e:=(x->>'encounter_id')::uuid; perform set_config('vat.test.encounter',e::text,false);
+ d:=public.vat_national_record(e);
+ if jsonb_array_length(d->'vaccinations')<>1 or d->>'history_complete'<>'false' or (d->'patient')?'phone' then raise exception 'Wrong record';end if;
+ perform public.vat_national_request_correction(e,'aplicacion','40000000-0000-0000-0000-000000000001','Corrección de prueba');
+end $$;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+select set_config('request.jwt.claims','{"session_id":"20000000-0000-0000-0000-000000000003"}',false);
+do $$ begin
+ begin perform public.vat_national_find('TEST200101HXXABC00','2001-01-01',true);raise exception 'Family role bypass';exception when insufficient_privilege then null;end;
+end $$;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+select set_config('request.jwt.claims','{"session_id":"20000000-0000-0000-0000-000000000001"}',false);
+do $$ begin
+ begin perform public.vat_national_record(current_setting('vat.test.encounter')::uuid);raise exception 'Encounter reuse';exception when insufficient_privilege then null;end;
+end $$;
+select public.vat_national_record_consent('30000000-0000-0000-0000-000000000001',false,'vat-national-draft-1','synthetic-ref-002','titular');
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+select set_config('request.jwt.claims','{"session_id":"20000000-0000-0000-0000-000000000002"}',false);
+do $$ begin
+ begin perform public.vat_national_record(current_setting('vat.test.encounter')::uuid);raise exception 'Revocation bypass';exception when insufficient_privilege then null;end;
+end $$;
+reset role;
+do $$ begin if (select count(*) from vat_national.corrections)<>1 or (select count(*) from vat_national.events where action='clinical_view')<>1 then raise exception 'Audit missing';end if;end $$;
+select 'VAT national: synthetic checks passed';
