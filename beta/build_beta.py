@@ -528,6 +528,9 @@ cp.write_text(ct,"utf-8")
 # POA targets entered by the unit, no guessed official denominators.
 shutil.copyfile(Path("beta/poa-targets.js"),OUT/"beta-poa-targets.js")
 html=replace_once(html,"</body>",'<script src="beta-poa-targets.js?v=1"></script></body>')
+# Synthetic national-access preview, no cloud connection and no real patient data.
+shutil.copyfile(Path("beta/national-access-preview.js"),OUT/"beta-national-access-preview.js")
+html=replace_once(html,"</body>",'<script src="beta-national-access-preview.js?v=1"></script></body>')
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
