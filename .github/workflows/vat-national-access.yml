@@ -1,0 +1,32 @@
+name: VAT national access synthetic tests
+on:
+  push:
+    branches: ['pruebas-vat-profesional-v2.3.4.37']
+    paths: ['review/national-access/**','.github/workflows/vat-national-access.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  national:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: vat_national_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic-test-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d vat_national_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: psql -X -h 127.0.0.1 -U postgres -d vat_national_test -v ON_ERROR_STOP=1 -f review/national-access/test.sql
+        env:
+          PGPASSWORD: synthetic-test-only
