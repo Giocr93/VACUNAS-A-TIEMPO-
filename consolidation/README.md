@@ -8,8 +8,8 @@ Fecha de revisión: 2026-12-23.
 ## Matriz de integración (ninguna función nueva)
 | Bloque | Estado | Puerta previa a publicación |
 |---|---|---|
-| Captura rápida nativa, derechohabiencia por número, estado de nacimiento, rayito y guardado | Incluido en primera candidata | Prueba de navegador: alta, búsqueda, unidad, guardar y ruta de vacunación; sincronización en entorno autorizado |
-| CURP provisional y colonias editables/alias por unidad | Código BETA preservado | Mantener CURP provisional separado del oficial; confirmar persistencia y edición en nube, catálogo explícito para cada unidad, sin datos DEMO |
+| Captura rápida nativa, derechohabiencia por número, estado de nacimiento, rayito y guardado | Incluido en primera candidata | Prueba de navegador aislada aprobada (run 51362517995); sincronización en entorno autorizado pendiente |
+| CURP provisional y colonias editables/alias por unidad | Integrado en candidata nativa; pruebas de navegador ampliadas | Borrador en campo existente provisionalCurp, nunca curp ni _syncId; catálogo local administrador por unidad y dispositivo; confirmar sincronización y edición en entorno autorizado |
 | Motor clínico, red de frío, recomendaciones y priorización, Hepatitis B/hexavalente | Código BETA preservado | Revisión de fuente clínica aplicable y producto por esquema, regresión con inventario, bloquear caducidad y verificar consumo real |
 | Historial por etapas y evaluación integral | Código BETA preservado | Verificar historial anterior y reconciliación de identidad en nube sin modificar ni duplicar dosis; prueba de interfaz |
 | RDA 1A/1B/1C, 06-P, Anexo H y G | Código BETA preservado | Conciliar Excel/impresión con macro autorizada, especialmente temperatura Anexo H/G, firmas y categorías no inequívocas |
@@ -28,3 +28,8 @@ Fecha de revisión: 2026-12-23.
 2. Validar esta primera candidata en entorno aislado, posteriormente integrar los bloques preservados de uno en uno con un adaptador al registro nativo. No usar los fixtures BETA, los accesos de demostración ni desactivar autenticación, nube, permisos o controles clínicos.
 3. Tomar respaldo autorizado, comprobar versión/deploy activo, conservar despliegue anterior para rollback, completar revisión funcional y clínica; comprobar que las migraciones necesarias no destruyen datos.
 4. Solo tras aprobación explícita de los bloques y publicación, fusionar hacia la rama de release y verificar Netlify, URL y versión. No publicar desde main (base histórica).
+
+### Segundo bloque: CURP y colonias
+- El generador porta la aproximación de 16 caracteres de BETA, con terminación ??, no una CURP oficial. La opción de completar requiere documento y no guarda un valor incompleto. Se invalida el borrador al cambiar datos de identidad.
+- Catálogo editable en atención rápida para administradores: carga explícita de las 13 colonias de Venustiano Carranza, alias aprobados, nombres libres, sin aprendizaje automático de domicilios ni copia entre unidades; la configuración es local por dispositivo y unidad. No asigna AGEB automáticamente.
+- Pruebas Node del núcleo de producción: correctas. Build y verificación de 202 hashes: correctos. La primera candidata pasó en GitHub Actions con navegador aislado; la prueba ampliada se ejecuta en el nuevo commit. Los mocks no certifican sincronización Supabase real.

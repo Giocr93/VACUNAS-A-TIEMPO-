@@ -1,4 +1,20 @@
 const { chromium }=require('playwright'),assert=require('node:assert/strict');
+const core=require('./rapid-production.js');
+const draftPatient={pat:'Prueba',mat:'Demo',name:'Juan',birth:'2024-01-01',sex:'Masculino'};
+assert.equal(core.provisionalCurp(draftPatient,'VZ','2026-12-23'),'PUDJ240101HVZRMN??');
+assert.equal(core.provisionalCurp({...draftPatient,birth:'2024-02-30'},'VZ','2026-12-23'),'');
+assert.equal(core.entityCode('Veracruz'),'VZ');assert.equal(core.entityCode(''),'XX');
+assert.equal(core.officialCurpFormat('PUDJ240101HVZRMN??'),false);
+assert.equal(core.officialCurpFormat('PUDJ240101HXXRMNA1'),false);
+const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+const catalog=core.parseCatalog('Venustiano Carranza | VC, V Carranza\nLas Vegas');
+core.writeCatalog('u-a',catalog,storage);
+assert.deepEqual(core.catalogFor('u-b',storage,{}),[]);
+assert.deepEqual(core.suggestions(core.catalogFor('u-a',storage,{}),'VC','colonies'),['Venustiano Carranza']);
+assert.equal(core.resolve('VC',catalog),'Venustiano Carranza');assert.equal(core.resolve('Lomas 4',catalog),'Lomas 4');
+assert.throws(()=>core.parseCatalog('Colonia A | VC\nColonia B | VC'));
+assert.equal(core.colonyTemplate.length,13);
+console.log('PASS: production CURP and catalog core; strict unit and explicit aliases');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:1366,height:768},serviceWorkers:'block'});
@@ -23,11 +39,25 @@ const { chromium }=require('playwright'),assert=require('node:assert/strict');
  await page.evaluate(()=>{document.getElementById('title').textContent='Pacientes';window.patients()});await page.waitForTimeout(650);
  await page.locator('#vatRapidEntry').click({force:true});await page.getByRole('button',{name:'+ Paciente nuevo',exact:true}).click({force:true});
  await page.locator('#pRapidCoverage').waitFor();await page.locator('#pPat').fill('Prueba');await page.locator('#pMat').fill('Ficticia');await page.locator('#pName').fill('Caso');await page.locator('#pBirth').fill('2020-02-03');await page.locator('#pSex').selectOption('Femenino');await page.locator('#pRapidCoverage').selectOption('SSA');await page.locator('#pAddrStreet').fill('Calle ficticia');await page.locator('#pAddrNumber').fill('S/N');await page.locator('#pAddrNeighborhood').fill('Colonia ficticia');
+ await page.locator('#pBirthState').selectOption({label:'Veracruz'});
+ await page.getByRole('button',{name:'Generar CURP provisional'}).click();
+ const draft=await page.locator('#vatRapidCurpDraft').getAttribute('data-value');assert.match(draft,/^.{11}VZ.{3}\?\?$/);
+ assert.equal(await page.locator('#pCurp').inputValue(),'');
+ await page.getByRole('button',{name:'Completar con documento'}).click();assert.equal(await page.locator('#pCurp').inputValue(),draft.slice(0,16));
+ await page.locator('#pCurp').fill('');await page.getByRole('button',{name:'Generar CURP provisional'}).click();
+ await page.getByRole('button',{name:'Configurar colonias',exact:true}).click();
+ await page.getByRole('button',{name:'Usar lista de Venustiano Carranza'}).click();
+ await page.getByRole('button',{name:'Guardar catálogo'}).click();
+ await page.getByRole('button',{name:'Mostrar colonias'}).click();
+ await page.locator('#pAddrNeighborhood').fill('VC');
+ await page.getByRole('option',{name:'Venustiano Carranza',exact:true}).click();assert.equal(await page.locator('#pAddrNeighborhood').inputValue(),'Venustiano Carranza');
+ // Unlisted addresses must remain valid, not force a census assignment.
+ await page.locator('#pAddrNeighborhood').fill('Lomas 4');
  await page.evaluate(()=>{const a=window.VATRapidProduction;for(const k of ['captureTicket','fields','afterRegistration']){const f=a[k];a[k]=(...args)=>{const ret=f(...args);console.log('RAPID',k,typeof ret==='object'?JSON.stringify(ret):ret);return ret}}});
  page.on('console',m=>{if(m.text().startsWith('RAPID'))console.log(m.text())});
  await page.locator('#vatSaveNewPatient').click({force:true});await page.waitForFunction(()=>window.__opened!==111,{},{timeout:5000}).catch(()=>{});
  const state=await page.evaluate(()=>({opened:window.__opened,rows:window.data.patients,stored:JSON.parse(localStorage.getItem('vat_v1_data')||'{}').patients}));
- const row=state.rows.find(x=>x.name==='Caso');assert(row,'native save missing');assert.equal(row.healthCoverageCode,'1');assert.equal(row.addressStreet,'Calle ficticia');assert.equal(row.censusPending,true);assert.equal(state.opened,row.id);assert(state.stored.some(x=>x.id===row.id));assert.equal(state.rows.filter(x=>x.name==='Caso').length,1);
+ const row=state.rows.find(x=>x.name==='Caso');assert(row,'native save missing');assert.equal(row.healthCoverageCode,'1');assert.equal(row.addressStreet,'Calle ficticia');assert.equal(row.censusPending,true);assert.equal(row.curp,'');assert.equal(row.provisionalCurp,draft);assert.equal(row.curpStatus,'provisional');assert.equal(row.addressNeighborhood,'Lomas 4');assert(!String(row._syncId).includes(draft));assert.equal(state.opened,row.id);assert(state.stored.some(x=>x.id===row.id));assert.equal(state.rows.filter(x=>x.name==='Caso').length,1);
  console.log('PASS: native local save, coverage, address, no census reassignment, direct vaccination launch; foreign unit excluded. External calls blocked:',external);
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)})

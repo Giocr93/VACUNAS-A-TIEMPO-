@@ -16,5 +16,5 @@ p=out/'index.html';s=p.read_text();s=once(s,'module-100-vat-v2349-core-recovery.
 # Both historic entry URLs must load the same release, including the PWA cache alias.
 for alias in ('Vacunas_a_Tiempo.html','vacunas_a_tiempo.html'):(out/alias).write_text(s)
 p=out/'service-worker.js';s=p.read_text();s=once(s,"const CACHE_NAME='vat-v2.3.4.37';","const CACHE_NAME='vat-v2.3.4.39';");s=once(s,'  "./index.html",','  "./index.html",\n  "./js/modules/module-107-vat-rapid-production.js?v=2.3.4.39",\n  "./js/modules/module-100-vat-v2349-core-recovery.js?v=2.3.4.39",');p.write_text(s)
-p=out/'version.json';v=json.loads(p.read_text());v.update(version='2.3.4.39',build='2.3.4.39',notes='Captura rápida de pacientes: formulario compacto y apertura del registro habitual de vacunación.');p.write_text(json.dumps(v,ensure_ascii=False,indent=2)+'\n')
+p=out/'version.json';v=json.loads(p.read_text());v.update(version='2.3.4.39',build='2.3.4.39',notes='Captura rápida nativa, CURP provisional separada, colonias configurables por unidad y registro habitual de vacunación.');p.write_text(json.dumps(v,ensure_ascii=False,indent=2)+'\n')
 print('VAT release 2.3.4.39 ready')
