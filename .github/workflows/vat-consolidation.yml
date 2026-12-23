@@ -1,0 +1,39 @@
+name: VAT consolidation — isolated regression
+on:
+  push:
+    branches: ['consolidacion-vat-profesional-2.3.4.39']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  consolidation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          python3 production-rapid/fetch_snapshot.py verified-base
+          cp -a verified-base release-dist
+          python3 production-rapid/build_release.py release-dist
+          python3 production-rapid/verify_release.py release-dist
+          node --check release-dist/js/modules/module-107-vat-rapid-production.js
+          node --check release-dist/js/modules/module-100-vat-v2349-core-recovery.js
+          python3 consolidation/qa_beta_local.py verified-base
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1 jszip@3.10.1 xml-js@1.6.11
+      - run: |
+          for f in beta/test-*.cjs beta/bridge-ui/bridge-client.test.cjs; do
+            case "$f" in *test-dom*|*test-access-integration*) continue;; esac
+            node "$f" || exit 1
+          done
+      - run: |
+          if command -v google-chrome >/dev/null; then
+            export CHROMIUM_PATH="$(command -v google-chrome)"
+          else
+            npx playwright install --with-deps chromium
+          fi
+          python3 -m http.server 8891 --bind 127.0.0.1 --directory release-dist &
+          node production-rapid/test-rapid.cjs
+          node beta/test-access-integration.cjs
+          node beta/bridge-ui/bridge-browser.test.cjs

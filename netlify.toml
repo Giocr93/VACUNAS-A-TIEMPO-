@@ -1,5 +1,6 @@
+# Esta rama no puede publicar en Netlify. Solo la rama release aprobada.
 [build]
-  command = "rm -rf dist && python3 production-rapid/fetch_snapshot.py dist && python3 production-rapid/build_release.py dist"
+  command = "test \"$BRANCH\" = release/v2.3.4.24-egress-seguro && rm -rf dist && python3 production-rapid/fetch_snapshot.py dist && python3 production-rapid/build_release.py dist && python3 production-rapid/verify_release.py dist"
   publish = "dist"
   functions = "netlify/functions"
 
