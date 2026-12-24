@@ -24,9 +24,12 @@ jobs:
           node production-rapid/test-clinical.cjs
           for f in release-dist/js/modules/module-{108,109,110}-*.js; do node --check "$f"; done
           node production-rapid/test-history.cjs
+          for f in release-dist/js/modules/module-{61,62,111,112}-*.js; do node --check "$f"; done
+          node production-rapid/test-formats.cjs
           python3 consolidation/qa_beta_local.py verified-base
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1 jszip@3.10.1 xml-js@1.6.11
       - run: |
+          node production-rapid/test-rda-xlsx.cjs
           for f in beta/test-*.cjs beta/bridge-ui/bridge-client.test.cjs; do
             case "$f" in *test-dom*|*test-access-integration*) continue;; esac
             node "$f" || exit 1

@@ -61,21 +61,21 @@ console.log('PASS: production CURP and catalog core; strict unit and explicit al
  console.log('PASS: native local save, coverage, address, no census reassignment, direct vaccination launch; foreign unit excluded. External calls blocked:',external);
  // Native patient record: both history panels stay collapsed and do not remount the cartilla.
  await page.evaluate(()=>{
-  const p={id:333,pat:'Caso',mat:'Ficticio',name:'Historial',birth:'2016-01-01',sex:'Masculino',registeredUnitId:'test-unit'};
+  const now=new Date(),birthYear=now.getFullYear()-11;const p={id:333,pat:'Caso',mat:'Ficticio',name:'Historial',birth:birthYear+'-01-01',sex:'Masculino',registeredUnitId:'test-unit'};
   window.data.patients.push(p);
-  window.data.vaccinations.push({id:1234,patientId:333,vaccine:'BCG',dose:'Única',date:'2016-01-15',lot:'TEST'});
-  window.data.vaccinations.push({id:1235,patientId:333,vaccine:'Td',dose:'Primera',date:'2026-01-15',lot:'TEST'});
+  window.data.vaccinations.push({id:1234,patientId:333,vaccine:'BCG',dose:'Única',date:birthYear+'-01-15',lot:'TEST'});
+  window.data.vaccinations.push({id:1235,patientId:333,vaccine:'Td',dose:'Primera',date:(birthYear+10)+'-01-15',lot:'TEST'});
   window.data.vaccinations.push({id:1236,patientId:222,vaccine:'INTRUSO',dose:'Primera',date:'2017-01-15'});
   document.getElementById('title').textContent='Pacientes';
   window.patientRecord(333);
  });
- const history=page.locator('.vat-history-panel'),integral=page.locator('.vat-integral-panel');
+ await page.waitForTimeout(1500);const history=page.locator('.vat-history-root > details.vat-history-panel'),integral=page.locator('.vat-history-root > details.vat-integral-panel');
  await history.waitFor({timeout:10000});assert.equal(await history.getAttribute('open'),null);assert.equal(await integral.getAttribute('open'),null);
  await history.locator('summary').first().click();
- await history.getByRole('button',{name:'Adolescencia · 10–19 años · actual'}).click();
+ await history.locator('[data-vat-history-stage=adolescent]').click();
  await history.getByText('Td',{exact:true}).waitFor();
  assert.equal(await history.getByText('INTRUSO',{exact:true}).count(),0);
- await history.getByRole('button',{name:'Niñez · 0–9 años'}).click();
+ await history.locator('[data-vat-history-stage=child]').click();
  await history.getByText('BCG',{exact:true}).waitFor();
  await history.getByText('Revisar o registrar dictamen profesional',{exact:true}).click();
  await history.locator('[data-vat-history-review-status]').selectOption('unknown');

@@ -11,6 +11,9 @@ changed.update('js/modules/'+m for m in MODULES)
 added={'Vacunas_a_Tiempo.html','js/modules/module-107-vat-rapid-production.js'}
 from patch_history import MODULES as HISTORY_MODULES
 added.update("js/modules/"+m for m in HISTORY_MODULES)
+from patch_formats import MODULES as FORMAT_MODULES,CHANGED as FORMAT_CHANGED
+added.update("js/modules/"+m for m in FORMAT_MODULES)
+changed.update("js/modules/"+m for m in FORMAT_CHANGED)
 actual={p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()}
 assert actual==set(manifest)|added, (actual-set(manifest)-added,set(manifest)-actual)
 for p,h in manifest.items():
@@ -22,7 +25,7 @@ for alias in ('Vacunas_a_Tiempo.html','vacunas_a_tiempo.html'):
 assert html.count('module-57-vat-v193151-curp-provisional.js?v=2.3.4.39')==1
 assert "classList.contains('vat-rapid-new'))return ''" in (out/'js/modules/module-57-vat-v193151-curp-provisional.js').read_text()
 assert html.count('module-107-vat-rapid-production.js?v=2.3.4.39')==1
-for m in HISTORY_MODULES:
+for m in (*HISTORY_MODULES,*FORMAT_MODULES,*FORMAT_CHANGED):
     assert html.count(m+"?v=2.3.4.39")==1
     assert m+"?v=2.3.4.39" in (out/"service-worker.js").read_text()
 assert "service-worker.js?v=2.3.4.39" in html

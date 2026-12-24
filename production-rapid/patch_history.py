@@ -78,6 +78,8 @@ async function saveReview(p,s,apps,status,source,confirmed){
  s=once(s,'if(!p)return;\n  if(btn.dataset','if(!p||!authorized(p))return;\n  if(btn.dataset')
  s=once(s,'else if(btn.dataset.vatHistoryReview){','else if(btn.dataset.vatHistoryReview){\n   if(!authorized(p,true))return;')
  s=once(s,'if(s)openCapture(p,s);','if(s&&authorized(p,true))openCapture(p,s).catch(()=>alert("No se pudo preparar el antecedente."));')
+ # Retain accordion state during a native hydration/remount while the same expediente is open.
+ s=once(s,'nativeRender=host;window.vatIntelligentCard=function(p){return render(p,nativeRender)};',"""nativeRender=host;window.vatIntelligentCard=function(p){const old=[...document.querySelectorAll('.vat-history-root')].find(x=>x.dataset.patientId===String(p?.id));return render(p,nativeRender,!!old?.querySelector('.vat-history-panel')?.open,!!old?.querySelector('.vat-integral-panel')?.open)};""")
  s=once(s,'window.VATBetaHistory={records,stages,inStage,childhoodSummary,assessment,saveReview,render,install};','window.VATBetaHistory={records,stages,inStage,childhoodSummary,assessment,saveReview,render,install,authorized};')
  (out/MODULES[2]).write_text(s)
  p=out/'module-72-vat-v1931651-clinical-safety-gate.js';s=p.read_text()
