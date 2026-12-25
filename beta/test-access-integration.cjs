@@ -19,7 +19,7 @@ await d.getByRole('button',{name:'Autorizar padrón nacional'}).tap();await d.ge
 const before=await mobile.evaluate(()=>JSON.stringify({patients:window.data.patients,vaccinations:window.data.vaccinations,stored:localStorage.getItem('vat_v1_data')}));
 await d.getByRole('button',{name:'Consultar expediente'}).tap();await d.getByRole('heading',{name:'Expediente autorizado'}).waitFor();await d.getByRole('heading',{name:'Paciente de prueba',exact:true}).waitFor();
 assert.equal(await d.locator('.smart-record').count(),1);assert.equal(await d.locator('.smart-record .lc-cartilla[data-life-stage="man"]').count(),1);assert.equal(await d.locator('.smart-record .lc-table').count(),2);
-assert.equal(await d.locator('.smart-timeline .smart-time-item').count(),3);assert.equal(await d.locator('.lc-table').getByText('DEMO-TD-001',{exact:true}).count(),1);assert.equal(await d.locator('.smart-record button').count(),0);
+assert.equal(await d.locator('.smart-timeline .smart-time-item').count(),3);assert.equal(await d.locator('.lc-table').getByText('DEMO-INF-001',{exact:true}).count(),1);assert.equal(await d.locator('.smart-record button,.vat-integral-panel').count(),0);
 assert.equal(await d.locator('[data-controls]').isVisible(),false);assert.equal(await mobile.evaluate(()=>JSON.stringify({patients:window.data.patients,vaccinations:window.data.vaccinations,stored:localStorage.getItem('vat_v1_data')})),before);
 await d.getByRole('button',{name:'Volver a controles'}).tap();assert.equal(await d.locator('.smart-record').count(),0);await d.getByRole('button',{name:'Consultar expediente'}).tap();
 await d.getByRole('button',{name:'Solicitar corrección a unidad A'}).tap();await d.getByRole('button',{name:'Solicitud registrada (prueba)'}).waitFor();
