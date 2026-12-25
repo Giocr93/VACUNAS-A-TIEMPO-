@@ -5,7 +5,7 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit
 out=Path(sys.argv[1])
 manifest=json.loads(Path(__file__).with_name('snapshot.json').read_text())
-changed={'index.html','vacunas_a_tiempo.html','service-worker.js','version.json','js/modules/module-100-vat-v2349-core-recovery.js','js/modules/module-57-vat-v193151-curp-provisional.js'}
+changed={'index.html','vacunas_a_tiempo.html','service-worker.js','version.json','js/modules/module-100-vat-v2349-core-recovery.js','js/modules/module-57-vat-v193151-curp-provisional.js','js/modules/module-85-vat-v232-flow-audit-fixes.js'}
 from patch_clinical_safety import MODULES
 changed.update('js/modules/'+m for m in MODULES)
 added={'Vacunas_a_Tiempo.html','js/modules/module-107-vat-rapid-production.js'}
@@ -28,6 +28,8 @@ assert html.count('module-107-vat-rapid-production.js?v=2.3.4.39')==1
 for m in (*HISTORY_MODULES,*FORMAT_MODULES,*FORMAT_CHANGED):
     assert html.count(m+"?v=2.3.4.39")==1
     assert m+"?v=2.3.4.39" in (out/"service-worker.js").read_text()
+assert html.count('module-85-vat-v232-flow-audit-fixes.js?v=2.3.4.39')==1
+assert 'module-85-vat-v232-flow-audit-fixes.js?v=2.3.4.39' in (out/'service-worker.js').read_text()
 assert "service-worker.js?v=2.3.4.39" in html
 assert "vatDemoEnter" not in html and "beta-demo-data.js" not in html
 assert "const CACHE_NAME='vat-v2.3.4.39'" in (out/'service-worker.js').read_text()

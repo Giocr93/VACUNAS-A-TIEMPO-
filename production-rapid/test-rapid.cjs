@@ -72,7 +72,8 @@ console.log('PASS: production CURP and catalog core; strict unit and explicit al
  });
  await page.waitForTimeout(1500);const root=page.locator('#view .vat-history-root[data-patient-id="333"]'),history=root.locator(':scope > details.vat-stage-history-panel'),integral=root.locator(':scope > details.vat-stage-integral-panel');
  const diagnostic=()=>page.evaluate(()=>({title:document.getElementById('title')?.textContent,roots:[...document.querySelectorAll('#view .vat-history-root')].map(r=>({id:r.dataset.patientId,open:r.querySelector('.vat-stage-history-panel')?.open,stages:[...r.querySelectorAll('[data-vat-history-stage]')].map(b=>b.dataset.vatHistoryStage)})),birth:window.data.patients.find(x=>x.id===333)?.birth}));
- console.log('HISTORY before opening',JSON.stringify(await diagnostic()));
+ const stable=await diagnostic();console.log('HISTORY before opening',JSON.stringify(stable));
+ assert.equal(stable.roots.length,1,'unexpected duplicate history panels');assert.equal(stable.roots[0].id,'333','a delayed registration navigation replaced the intended patient');
  await history.waitFor({timeout:10000});
  assert.equal(await history.locator('[data-vat-history-stage="adolescent"]').count(),1,'adolescent stage absent before opening');
  assert.equal(await history.getAttribute('open'),null);assert.equal(await integral.getAttribute('open'),null);
