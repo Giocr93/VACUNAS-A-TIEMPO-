@@ -1,4 +1,4 @@
-/* VAT national access v4: offline-only UI. Never contains real clinical data. */
+/* VAT national access v5: offline-only UI. Never contains real clinical data. */
 (() => {
   'use strict';
   if (window.VATCloud?.configured?.() !== false) return;
@@ -9,23 +9,83 @@
     {id:-90012,vaccine:'Influenza',dose:'Dosis anual',date:'2025-11-10',lot:'DEMO-INF-001'},
     {id:-90013,vaccine:'COVID-19',dose:'Refuerzo',date:'2025-11-10',lot:'DEMO-COV-001'}
   ].map(a=>({...a,patientId:fixture.id,origin:'outside',source:'Antecedente / otra institución',recordType:'history',obs:'Unidad ficticia A · registro simulado'}));
-  // The native record components accept an explicit history; no patient or application is added to the app database.
-  function nativeRecord(){
-    const patient={...fixture,__portalVaccinations:applications.map(a=>({...a}))};
-    const root=document.createElement('div');
-    root.className='card smart-record';
-    root.style.cssText='padding:clamp(10px,2vw,22px);min-width:0;max-width:100%;overflow:hidden';
-    const age=vatEngineAge(patient.birth);
-    root.innerHTML=`<div class="smart-head section"><div><span class="badge">Expediente inteligente · Consulta nacional</span><h2>${esc(full(patient))}</h2><p class="muted">CURP: ${esc(patient.curp)} · Nacimiento: ${formatDateMX(patient.birth)} · Sexo: ${esc(patient.sex)}</p></div></div>
-      <div class="smart-grid section">${vatRecordStatusCard('Edad exacta',age.label,'Fecha de nacimiento ficticia')}${vatRecordStatusCard('Aplicaciones',applications.length,'Registros simulados en cartilla digital')}</div>
-      ${vatIntelligentCard(patient)}
-      <div class="card inset section"><h3>Línea de tiempo de aplicaciones</h3>${vatApplicationTimeline(patient,applications)}</div>`;
-    if(!root.querySelector('.lc-cartilla,.vat-c-shell'))throw new Error('No se pudo cargar la cartilla nativa');
-    // Only the existing visual record is reused. Remove operational actions and any inline handlers.
-    root.querySelectorAll('button, input, select, textarea, form, a, iframe, script, object, embed, .no-print, .vat-integral-panel, .vat-history-panel details').forEach(el=>el.remove());
-    root.querySelectorAll('*').forEach(el=>{for(const a of [...el.attributes])if(/^on/i.test(a.name)||['id','contenteditable','tabindex'].includes(a.name))el.removeAttribute(a.name);});
-    return root;
+  let session=null,demoState=null;
+  const pid=String(fixture.id);
+  function validSession(){return !!session&&granted&&window.VATCloud?.configured?.()===false&&window.data===session.sandbox&&window.data.patients.length===1&&String(window.data.patients[0].id)===pid;}
+  function endAttention(revoke=false){
+    if(!session)return;
+    const old=session;session=null;
+    old.observer?.disconnect();old.banner.remove();old.nav?.removeAttribute('inert');
+    old.view.removeEventListener('click',old.guard,true);
+    if(revoke){granted=false;demoState=null;events.push('Unidad A: consentimiento revocado durante atención');}
+    else{demoState=old.sandbox;events.push('Unidad B: atención simulada cerrada');}
+    window.data=old.original;
+    window.__vatPendingVaccinationPatientId='';window.__vatActiveVaccinationPatientId='';window.__vatActiveGlobalCanonicalPatientId='';
+    window.quick('patients');
+    if(revoke)open();
   }
+  function startAttention(){
+    if(!granted||session||window.VATCloud?.configured?.()!==false||window.__vatNationalSafeSandboxCore!==true||window.__vatNationalSafeSandboxGate!==true)return false;
+    const original=window.data,view=document.getElementById('view'),nav=document.getElementById('nav');
+    if(!original||!view||typeof window.patientRecord!=='function'||typeof window.vatOpenVaccinationFor!=='function')return false;
+    const sandbox=demoState||structuredClone(original);
+    if(!demoState){
+      sandbox.patients=[{...fixture,nationalDemoCanonicalId:'VAT-DEMO-NACIONAL-001',nationalDemoReference:true}];
+      sandbox.vaccinations=applications.map(a=>({...a,nationalDemoCanonicalId:'VAT-DEMO-NACIONAL-001',readOnlyGlobal:true,inventoryDiscounted:false}));
+      sandbox.appointments=[];
+      sandbox.openVialAudit=[];
+    }
+    const banner=document.createElement('section');banner.id='vatNationalAttention';banner.className='card';banner.style.cssText='margin:0 0 12px;padding:14px;border-left:5px solid #1595c2';
+    banner.innerHTML='<b>Atención nacional · SIMULACIÓN v5</b><p style="margin:5px 0">Paciente de otra unidad · autorización vigente · registro de prueba en memoria. No modifica el padrón ni el inventario habitual.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-national-vaccinate>Registrar vacuna</button><button type="button" class="btn secondary" data-national-record>Ver expediente</button><button type="button" class="btn secondary" data-national-close>Cerrar atención</button><button type="button" class="btn secondary" data-national-revoke>Revocar autorización</button></div>';
+    const guard=e=>{
+      if(!session)return;
+      const button=e.target.closest?.('button,a');if(!button)return;
+      const label=(button.textContent||'').trim(),action=button.getAttribute('onclick')||'';
+      if(/^(←\s*)?Volver( a pacientes)?$/i.test(label)||/\bpatients\s*\(/.test(action)){e.preventDefault();e.stopImmediatePropagation();endAttention();return;}
+      // No changes to foreign identity/history, communication or uncontrolled export in the isolated encounter.
+      if(/Editar datos|Eliminar|Correcci[oó]n|Modificar|Agendar|Portal familiar|WhatsApp|QR del paciente|Imprimir|Exportar|Registrar antecedente|Guardar dictamen|Registrar revisión/i.test(label)||button.matches('[data-vat-history-capture],[data-vat-history-review]')){e.preventDefault();e.stopImmediatePropagation();}
+    };
+    session={original,sandbox,view,nav,banner,guard};
+    window.data=sandbox;
+    nav?.setAttribute('inert','');
+    view.insertAdjacentElement('beforebegin',banner);
+    view.addEventListener('click',guard,true);
+    const q=s=>banner.querySelector(s);
+    function record(){if(validSession()){window.patientRecord(fixture.id);window.scrollTo(0,0);}}
+    function vaccinate(){if(validSession()){window.vatOpenVaccinationFor(fixture.id);window.scrollTo(0,0);}}
+    q('[data-national-record]').onclick=record;
+    q('[data-national-vaccinate]').onclick=vaccinate;
+    q('[data-national-close]').onclick=()=>endAttention();q('[data-national-revoke]').onclick=()=>endAttention(true);
+    const decorate=()=>{
+      if(!session)return;
+      const root=view.querySelector('.smart-record');
+      if(root){
+        for(const button of root.querySelectorAll('button,a')){
+          const label=(button.textContent||'').trim();
+          if(/Editar datos|Eliminar|Correcci[oó]n|Modificar|Agendar|Portal familiar|WhatsApp|QR del paciente|Imprimir|Exportar|Registrar antecedente|Guardar dictamen|Registrar revisión/i.test(label)||button.matches('[data-vat-history-capture],[data-vat-history-review]'))button.hidden=true;
+        }
+      }
+      const sel=view.querySelector('#vatV165Patient');
+      if(sel){sel.disabled=true;q('[data-national-vaccinate]').disabled=true;}else{q('[data-national-vaccinate]').disabled=false;}
+    };
+    session.observer=new MutationObserver(decorate);session.observer.observe(view,{childList:true,subtree:true});
+    events.push('Unidad B: expediente canónico ficticio abierto para atención');
+    record();decorate();return true;
+  }
+  // Core save is routed here only during the isolated native care workflow.
+  window.VATBetaNationalSession={
+    active:()=>!!session,
+    routeAllowed:id=>{if(id==='vaccination')return true;endAttention();return false;},
+    allowCapture:(patient,rows)=>validSession()&&String(patient?.id)===pid&&rows.every(r=>r.mode==='current'),
+    save:()=>{
+      if(!validSession())return false;
+      for(const v of window.data.vaccinations)if(String(v.patientId)===pid&&v.recordType==='current'){
+        v.nationalDemoCanonicalId='VAT-DEMO-NACIONAL-001';v.nationalDemoUnit='Unidad ficticia B';v.nationalDemo=true;
+      }
+      return true;
+    }
+  };
+  window.addEventListener('hashchange',()=>{if(session&&!['#/patients','#/vaccination'].includes(location.hash))endAttention();});
   function open(){
     if(document.getElementById('vatNationalDemo'))return;
     let encounter=false;
@@ -38,7 +98,7 @@
     panel.style.setProperty('top',Math.ceil(warning?.getBoundingClientRect().bottom||0)+'px','important');
     panel.innerHTML=`<div style="max-width:1100px;margin:0 auto;padding-bottom:24px">
       <header style="position:sticky;top:0;z-index:2;background:#f2f6fa;padding:8px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px">
-       <div><h2 id="vatNationalTitle" style="margin:0;font-size:1.25rem">Consulta nacional</h2><small>Prueba v4 · Sin sincronización</small></div>
+       <div><h2 id="vatNationalTitle" style="margin:0;font-size:1.25rem">Consulta nacional</h2><small>Prueba v5 · Sin sincronización</small></div>
        <button type="button" class="btn secondary" data-close>Cerrar</button>
       </header>
       <section data-controls style="background:white;border-radius:16px;padding:16px;margin-bottom:12px;border:1px solid #dbe5ed">
@@ -56,7 +116,7 @@
       </section>
       <section id="vatNationalResult" data-result aria-live="polite" tabindex="-1" style="background:white;border-radius:16px;padding:16px;margin-bottom:12px;border:1px solid #dbe5ed;scroll-margin-top:76px"></section>
       <details style="background:white;border-radius:12px;padding:12px"><summary>Bitácora de prueba</summary><ul data-log></ul></details>
-      <p style="font-size:.85rem">Solo datos simulados. No se consulta Supabase ni se habilita la vacunación o la decisión clínica.</p>
+      <p style="font-size:.85rem">Solo datos simulados. La atención y la vacunación se prueban en memoria, sin consultar Supabase.</p>
     </div>`;
     document.body.append(panel);
     const q=s=>panel.querySelector(s);
@@ -88,22 +148,11 @@
     }
     function search(){
       if(!granted){events.push('Unidad B: consulta bloqueada por falta de consentimiento');blocked(true);refresh();return;}
-      let record;
-      try{record=nativeRecord();}catch(error){console.error('VAT beta: expediente nativo no disponible',error);encounter=false;renderMessage('No se pudo abrir el expediente','Vuelve a intentar la consulta. No se mostró el historial.','blocked',true);return;}
       encounter=true;
       events.push('Unidad B: identidad y atención confirmadas; consulta clínica autorizada');
-      renderMessage('Expediente autorizado','Solo lectura · Unidad ficticia A · Datos simulados','ok');
-      controls.style.display='none';
-      result.style.padding='clamp(8px,2vw,16px)';
-      const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:12px 0';
-      const back=document.createElement('button');back.type='button';back.className='btn secondary';back.textContent='Volver a controles';back.onclick=()=>{encounter=false;renderMessage('Autorización vigente','Pulsa Consultar expediente.','ok');panel.scrollTo({top:0,behavior:'auto'});};
-      const revoke=document.createElement('button');revoke.type='button';revoke.className='btn secondary';revoke.textContent='Revocar autorización';revoke.onclick=()=>q('[data-revoke]').click();
-      actions.append(back,revoke);
-      const correction=document.createElement('button');correction.type='button';correction.className='btn secondary';correction.textContent='Solicitar corrección a unidad A';
-      correction.onclick=()=>{if(!granted||!encounter)return;events.push('Unidad B: solicitud de corrección a origen (ficticia)');correction.disabled=true;correction.textContent='Solicitud registrada (prueba)';refresh();};
-      const notice=document.createElement('p');notice.className='muted';notice.textContent='Historial simulado. Sin decisión clínica, edición, vacunación ni cambios en datos reales.';
-      result.append(actions,record,notice,correction);refresh();
-      panel.scrollTo({top:0,behavior:'auto'});
+      close();
+      try{if(!startAttention())throw Error('No disponible');}
+      catch(error){console.error('VAT beta: atención nacional',error);if(session)endAttention();open();}
     }
     q('[data-grant]').onclick=()=>{if(granted)return;granted=true;everGranted=true;encounter=false;events.push('Unidad A: consentimiento registrado');renderMessage('Autorización otorgada','Pulsa Consultar expediente para abrir el historial ficticio.','ok');refresh();};
     q('[data-revoke]').onclick=()=>{if(!granted)return;granted=false;encounter=false;events.push('Unidad A: consentimiento revocado');blocked(true);refresh();};
@@ -115,6 +164,7 @@
     q('[data-close]').focus({preventScroll:true});
   }
   function mount(){
+    if(session)return;
     const search=document.getElementById('pSearch');
     if(!search||document.getElementById('vatNationalDemoEntry'))return;
     const b=document.createElement('button');b.id='vatNationalDemoEntry';b.type='button';b.className='btn secondary';b.textContent='Consulta nacional (simulación)';b.onclick=open;
