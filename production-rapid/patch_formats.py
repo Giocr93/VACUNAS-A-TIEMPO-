@@ -169,6 +169,15 @@ def patch(out):
  r=replace_once(r,"return ids.length&&k.ids.length?ids.some(x=>k.ids.includes(x)):emails.length&&k.emails.length?emails.some(x=>k.emails.includes(x)):false","return ids.length&&k.ids.length?ids.some(x=>k.ids.includes(x)):!ids.length&&emails.length&&k.emails.length?emails.some(x=>k.emails.includes(x)):false")
  r=replace_once(r,"ids=[v.userId,v.createdBy,v.createdById,v.appliedById,v.nurseId,v.vaccinatorId].filter(Boolean)","ids=([v.appliedById,v.vaccinatorId,v.nurseId].some(Boolean)?[v.appliedById,v.vaccinatorId,v.nurseId]:[v.userId,v.createdBy,v.createdById]).filter(Boolean)")
  r=replace_once(r,"window.VATOfficialFinal={version:VERSION,unitId,ambiguousRows,","window.VATOfficialFinal={version:VERSION,unitId,reportAllowed,ambiguousRows,")
+ # The legacy census raster images embed fixed unit data and do not align
+ # with the current workbook. Use a review-only table, never print that overlay.
+ a=r.index("function renderCenso(group){")
+ b=r.index("\n}",a)+2
+ r=r[:a]+'''function renderCenso(group){if(!reportAllowed())return '<div class="notice">Unidad o sesión no autorizada.</div>';
+ const rows=appRows(dateSel(),true).map(v=>({p:pFor(v),v})).filter(it=>it.p&&age(it.p,dateSel()).y>=0&&groupFor(it.p,dateSel())===group);
+ return '<div class="notice no-print">Revisión de Anexo '+esc(group.toUpperCase())+' · '+new Set(rows.map(it=>String(it.p.id))).size+' pacientes. La vista no es el formato oficial; descarga el RDA Excel para consultar las celdas y la conciliación.</div><div style="overflow:auto"><table><thead><tr><th>Paciente</th><th>CURP</th><th>Biológico</th><th>Dosis</th><th>Fecha</th><th>Lote</th><th>Caducidad</th></tr></thead><tbody>'+rows.map(({p,v})=>'<tr>'+[[p.pat,p.mat,p.name].filter(Boolean).join(' '),p.curp,v.vaccine,v.dose,fmtDate(v.date),v.lot,fmtDate(v.expiry||v.expiration||v.expiryDate||v.caducidad)].map(x=>'<td>'+esc(x||'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}'''+r[b:]
+ r=replace_once(r,"function printSelected(savePdf=false){if(!reportAllowed())return;","function printSelected(savePdf=false){if(!reportAllowed())return;if(!['h','g'].includes(window.VAT_CURRENT_FORMAT)){alert('Para el RDA, descarga el Excel generado y revisa la conciliación; la vista preliminar no está habilitada para impresión oficial.');return}")
  report.write_text(r)
  # Correct the legacy static template URL and label. H/G still need separate filled XLSX work.
  p=out/CHANGED[1];s=p.read_text()

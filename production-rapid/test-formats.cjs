@@ -15,7 +15,7 @@ assert.equal(api.ambiguousRows(day,true).length,2);
 let h=api.renderH(),g=api.renderG();
 assert.match(h,/viewBox="0 0 1495 1874"/);assert.match(h,/cx="1038" cy="355\.4"/);assert.equal((h.match(/<circle /g)||[]).length,1);
 assert.match(g,/viewBox="0 0 2375 3080"/);assert.match(g,/cx="447" cy="975/);assert.equal((g.match(/<circle /g)||[]).length,1);
-assert.match(api.renderCenso('1a'),/anexo_1a_clean.png/);
+assert.match(api.renderCenso('1a'),/Revisión de Anexo 1A/);assert.match(api.renderCenso('1a'),/Ficticio/);assert(!api.renderCenso('1a').includes('anexo_1a_clean.png'));
 // Month spanning six calendar weeks; missing temperatures are never plotted as zero.
 fields.vatFormatMonth.value='2026-08';
 data.coldChainTemperatures.push(
