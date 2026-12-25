@@ -54,7 +54,7 @@ console.log('PASS: production CURP and catalog core; strict unit and explicit al
  // Unlisted addresses must remain valid, not force a census assignment.
  await page.locator('#pAddrNeighborhood').fill('Lomas 4');
  await page.evaluate(()=>{const a=window.VATRapidProduction;for(const k of ['captureTicket','fields','afterRegistration']){const f=a[k];a[k]=(...args)=>{const ret=f(...args);console.log('RAPID',k,typeof ret==='object'?JSON.stringify(ret):ret);return ret}}});
- page.on('console',m=>{if(m.text().startsWith('RAPID'))console.log(m.text())});
+ page.on('console',m=>{if(m.text().startsWith('RAPID')||m.type()==='error'||m.type()==='warning')console.log('BROWSER',m.type(),m.text())});
  await page.locator('#vatSaveNewPatient').click({force:true});await page.waitForFunction(()=>window.__opened!==111,{},{timeout:5000}).catch(()=>{});
  const state=await page.evaluate(()=>({opened:window.__opened,rows:window.data.patients,stored:JSON.parse(localStorage.getItem('vat_v1_data')||'{}').patients}));
  const row=state.rows.find(x=>x.name==='Caso');assert(row,'native save missing');assert.equal(row.healthCoverageCode,'1');assert.equal(row.addressStreet,'Calle ficticia');assert.equal(row.censusPending,true);assert.equal(row.curp,'');assert.equal(row.provisionalCurp,draft);assert.equal(row.curpStatus,'provisional');assert.equal(row.addressNeighborhood,'Lomas 4');assert(!String(row._syncId).includes(draft));assert.equal(state.opened,row.id);assert(state.stored.some(x=>x.id===row.id));assert.equal(state.rows.filter(x=>x.name==='Caso').length,1);
@@ -68,12 +68,12 @@ console.log('PASS: production CURP and catalog core; strict unit and explicit al
   window.data.vaccinations.push({id:1236,patientId:222,vaccine:'INTRUSO',dose:'Primera',date:'2017-01-15'});
   document.getElementById('title').textContent='Pacientes';
   window.patientRecord(333);
-  console.log('RAPID HISTORY fixture',JSON.stringify({id:p.id,birth:p.birth,stages:window.VATBetaHistory.stages(p.birth).map(x=>x.key)}));
+  console.log('RAPID HISTORY fixture',JSON.stringify({id:p.id,birth:p.birth,stages:window.VATBetaHistory.stages(p.birth).map(x=>x.key),authorized:!!window.VATBetaHistory.authorized(p),heading:document.querySelector('#view .smart-head h2')?.textContent,roots:[...document.querySelectorAll('.vat-history-root')].map(r=>({id:r.dataset.patientId,classes:[...r.children].map(x=>x.className),stages:[...r.querySelectorAll('[data-vat-history-stage]')].map(b=>b.dataset.vatHistoryStage)})),view:document.getElementById('view')?.innerText.slice(0,300)}));
  });
  await page.waitForTimeout(1500);const root=page.locator('#view .vat-history-root[data-patient-id="333"]'),history=root.locator(':scope > details.vat-stage-history-panel'),integral=root.locator(':scope > details.vat-stage-integral-panel');
- await history.waitFor({timeout:10000});
  const diagnostic=()=>page.evaluate(()=>({title:document.getElementById('title')?.textContent,roots:[...document.querySelectorAll('#view .vat-history-root')].map(r=>({id:r.dataset.patientId,open:r.querySelector('.vat-stage-history-panel')?.open,stages:[...r.querySelectorAll('[data-vat-history-stage]')].map(b=>b.dataset.vatHistoryStage)})),birth:window.data.patients.find(x=>x.id===333)?.birth}));
  console.log('HISTORY before opening',JSON.stringify(await diagnostic()));
+ await history.waitFor({timeout:10000});
  assert.equal(await history.locator('[data-vat-history-stage="adolescent"]').count(),1,'adolescent stage absent before opening');
  assert.equal(await history.getAttribute('open'),null);assert.equal(await integral.getAttribute('open'),null);
  await history.locator(':scope > summary').click();
