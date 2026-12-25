@@ -78,8 +78,37 @@ async function saveReview(p,s,apps,status,source,confirmed){
  s=once(s,'if(!p)return;\n  if(btn.dataset','if(!p||!authorized(p))return;\n  if(btn.dataset')
  s=once(s,'else if(btn.dataset.vatHistoryReview){','else if(btn.dataset.vatHistoryReview){\n   if(!authorized(p,true))return;')
  s=once(s,'if(s)openCapture(p,s);','if(s&&authorized(p,true))openCapture(p,s).catch(()=>alert("No se pudo preparar el antecedente."));')
- # Retain accordion state during a native hydration/remount while the same expediente is open.
- s=once(s,'nativeRender=host;window.vatIntelligentCard=function(p){return render(p,nativeRender)};',"""nativeRender=host;window.vatIntelligentCard=function(p){const old=[...document.querySelectorAll('.vat-history-root')].find(x=>x.dataset.patientId===String(p?.id));return render(p,nativeRender,!!old?.querySelector('.vat-history-panel')?.open,!!old?.querySelector('.vat-integral-panel')?.open)};""")
+ # Unique names avoid collisions with older suggestion/history CSS and selectors.
+ s=s.replace('vat-history-panel','vat-stage-history-panel').replace('vat-integral-panel','vat-stage-integral-panel')
+ s=s.replace('<div class="row no-print" style="flex-wrap:wrap;gap:6px;margin:10px 0">','<div class="vat-stage-controls no-print" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">')
+ s=once(s,'if(!authorized(p))return native(p);','if(!authorized(p))return includeNative?native(p):"";')
+ # Preserve a user-opened accordion during a native redraw, including if the
+ # old DOM was removed before vatIntelligentCard() is called. Reset on departure.
+ s=once(s,'nativeRender=host;window.vatIntelligentCard=function(p){return render(p,nativeRender)};',"""nativeRender=host;
+ let active=null;
+ const keyFor=p=>{const a=authorized(p);return a?JSON.stringify([a.unit,a.actor,String(p.id)]):null};
+ function stateFor(p){const key=keyFor(p);if(!key){active=null;return null}if(active?.key!==key){active={key,patientId:String(p.id),historyOpen:false,integralOpen:false};selected.delete(String(p.id))}return active}
+ window.vatIntelligentCard=function(p){const state=stateFor(p);return render(p,nativeRender,!!state?.historyOpen,!!state?.integralOpen)};
+ const previousRecord=window.patientRecord;
+ if(typeof previousRecord==="function")window.patientRecord=function(id){const p=patientById(id),key=keyFor(p),old=document.querySelector('#view .vat-history-root');if(!old||old.dataset.patientId!==String(id)||active?.key!==key)active=null;return previousRecord.apply(this,arguments)};
+ const view=document.getElementById('view');
+ if(view&&typeof MutationObserver==='function')new MutationObserver(()=>{if(active&&!view.querySelector('.smart-record,.vat-history-root'))active=null}).observe(view,{childList:true,subtree:true});
+ // Handle summaries directly so the state survives a synchronous redraw; nested
+ // professional-review details remain native and independent.
+ document.addEventListener('click',e=>{
+  const summary=e.target.closest?.('.vat-history-root > details > summary'),panel=summary?.parentElement,root=panel?.parentElement;
+  if(!root||!panel.matches('.vat-stage-history-panel,.vat-stage-integral-panel'))return;
+  const p=patientById(root.dataset.patientId),state=stateFor(p);if(!state)return;
+  e.preventDefault();const open=!panel.open;panel.open=open;
+  if(panel.classList.contains('vat-stage-history-panel'))state.historyOpen=open;else state.integralOpen=open;
+ },true);
+ document.addEventListener('toggle',e=>{
+  const panel=e.target;if(!panel?.isConnected||!panel.matches?.('.vat-history-root > details.vat-stage-history-panel,.vat-history-root > details.vat-stage-integral-panel'))return;
+  const p=patientById(panel.parentElement.dataset.patientId);if(!p||active?.key!==keyFor(p))return;
+  if(panel.classList.contains('vat-stage-history-panel'))active.historyOpen=panel.open;else active.integralOpen=panel.open;
+ },true);""")
+ s=once(s,'if(btn.dataset.vatHistoryStage){selected.set(String(p.id),btn.dataset.vatHistoryStage);root.outerHTML=render(p,nativeRender,true,!!root.querySelector?.(".vat-stage-integral-panel")?.open,false);window.VATLifeCourseCartillas?.bindVisible?.();window.vatCScheduleFit?.();}',"""if(btn.dataset.vatHistoryStage){if(!stages(p.birth).some(s=>s.key===btn.dataset.vatHistoryStage))return;const state=stateFor(p);if(!state)return;state.historyOpen=true;selected.set(String(p.id),btn.dataset.vatHistoryStage);root.outerHTML=render(p,nativeRender,true,state.integralOpen,false);}""")
+ s=once(s,'if(r.ok){root.outerHTML=render(p,nativeRender,true,!!root.querySelector?.(".vat-stage-integral-panel")?.open,false);}',"""if(r.ok){const live=[...document.querySelectorAll('#view .vat-history-root')].find(x=>x.dataset.patientId===String(p.id));if(live&&authorized(p)&&active?.key===keyFor(p)){active.historyOpen=true;live.outerHTML=render(p,nativeRender,true,active.integralOpen,false);}}""")
  s=once(s,'window.VATBetaHistory={records,stages,inStage,childhoodSummary,assessment,saveReview,render,install};','window.VATBetaHistory={records,stages,inStage,childhoodSummary,assessment,saveReview,render,install,authorized};')
  (out/MODULES[2]).write_text(s)
  p=out/'module-72-vat-v1931651-clinical-safety-gate.js';s=p.read_text()

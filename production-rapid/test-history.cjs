@@ -12,7 +12,7 @@ ctx.window=ctx;for(const n of [72,108,109,110])load(ctx,n);
 const H=ctx.VATBetaHistory,all=H.stages(p.birth,today),child=all[0],rows=H.records(p,today);
 assert.equal(child.active,false);assert.equal(all[1].active,true);assert.deepEqual(Array.from(rows,a=>a.id),['a','e','b']);assert.equal(H.stages('2016-02-29','2026-02-28').at(-1).key,'adolescent');
 assert.equal(H.stages('1966-01-01','2026-01-01').at(-1).key,'older');
-const html=ctx.vatIntelligentCard(p);assert.match(html,/Historial de vacunación/);assert.match(html,/Evaluación integral/);assert.match(html,/Cartilla original/);assert.equal(called,1);assert(!html.match(/<details class="vat-history-panel"[^>]*>/)[0].includes(' open'));
+const html=ctx.vatIntelligentCard(p);assert.match(html,/Historial de vacunación/);assert.match(html,/Evaluación integral/);assert.match(html,/Cartilla original/);assert.match(html,/data-vat-history-stage="adolescent"/);assert(!html.includes('class="vat-history-panel"'));assert.equal(called,1);assert(!html.match(/<details class="vat-stage-history-panel"[^>]*>/)[0].includes(' open'));
 const body=H.render(p,()=>{throw Error('Native must not be remounted')},true,true,false);assert(!body.includes('Cartilla original'));
 assert.match(body,/BCG/);assert.match(body,/Requiere revisión/);assert(!body.includes('different'));
 const tagged={mode:'history',date:'2017-01-01',vaccine:'BCG',row:{dataset:{vatHistoryStart:child.start,vatHistoryEnd:child.end,vatHistoryPatient:'P'}}};

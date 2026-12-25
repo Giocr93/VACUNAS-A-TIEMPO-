@@ -68,12 +68,24 @@ console.log('PASS: production CURP and catalog core; strict unit and explicit al
   window.data.vaccinations.push({id:1236,patientId:222,vaccine:'INTRUSO',dose:'Primera',date:'2017-01-15'});
   document.getElementById('title').textContent='Pacientes';
   window.patientRecord(333);
+  console.log('RAPID HISTORY fixture',JSON.stringify({id:p.id,birth:p.birth,stages:window.VATBetaHistory.stages(p.birth).map(x=>x.key)}));
  });
- await page.waitForTimeout(1500);const history=page.locator('.vat-history-root > details.vat-history-panel'),integral=page.locator('.vat-history-root > details.vat-integral-panel');
- await history.waitFor({timeout:10000});assert.equal(await history.getAttribute('open'),null);assert.equal(await integral.getAttribute('open'),null);
- await history.locator('summary').first().click();
- await history.locator('[data-vat-history-stage=adolescent]').click();
+ await page.waitForTimeout(1500);const root=page.locator('#view .vat-history-root[data-patient-id="333"]'),history=root.locator(':scope > details.vat-stage-history-panel'),integral=root.locator(':scope > details.vat-stage-integral-panel');
+ await history.waitFor({timeout:10000});
+ const diagnostic=()=>page.evaluate(()=>({title:document.getElementById('title')?.textContent,roots:[...document.querySelectorAll('#view .vat-history-root')].map(r=>({id:r.dataset.patientId,open:r.querySelector('.vat-stage-history-panel')?.open,stages:[...r.querySelectorAll('[data-vat-history-stage]')].map(b=>b.dataset.vatHistoryStage)})),birth:window.data.patients.find(x=>x.id===333)?.birth}));
+ console.log('HISTORY before opening',JSON.stringify(await diagnostic()));
+ assert.equal(await history.locator('[data-vat-history-stage="adolescent"]').count(),1,'adolescent stage absent before opening');
+ assert.equal(await history.getAttribute('open'),null);assert.equal(await integral.getAttribute('open'),null);
+ await history.locator(':scope > summary').click();
+ console.log('HISTORY after opening',JSON.stringify(await diagnostic()));
+ assert.equal(await history.evaluate(x=>x.open),true,'history summary did not open');
+ await history.locator('[data-vat-history-stage=adolescent]').click({timeout:5000});
+ assert.equal(await history.locator('[data-vat-history-stage=adolescent]').getAttribute('aria-pressed'),'true');
  await history.getByText('Td',{exact:true}).waitFor();
+ // Force the actual native detail/card render to exercise preservation after repaint.
+ await page.evaluate(()=>window.patientRecord(333));
+ await history.getByText('Td',{exact:true}).waitFor();
+ assert.equal(await history.evaluate(x=>x.open),true);
  assert.equal(await history.getByText('INTRUSO',{exact:true}).count(),0);
  await history.locator('[data-vat-history-stage=child]').click();
  await history.getByText('BCG',{exact:true}).waitFor();
@@ -82,7 +94,7 @@ console.log('PASS: production CURP and catalog core; strict unit and explicit al
  await history.locator('[data-vat-history-review-source]').selectOption('Cartilla física revisada');
  await history.locator('[data-vat-history-review-confirm]').check();
  await history.getByRole('button',{name:'Guardar revisión'}).click();
- await integral.getByText('Evaluación integral · Información insuficiente',{exact:true}).waitFor();
+ await page.waitForFunction(()=>document.querySelector('#view .vat-history-root[data-patient-id="333"] > .vat-stage-integral-panel > summary')?.textContent==='Evaluación integral · Información insuficiente',null,{timeout:10000});
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('vat_v1_data')).patients.find(p=>p.id===333).clinicalProfile.historicalReviews[0].status),'unknown');
  console.log('PASS: native patient record, collapsed history and evaluation, stages, persistent professional review; no foreign history.');
  await browser.close();
