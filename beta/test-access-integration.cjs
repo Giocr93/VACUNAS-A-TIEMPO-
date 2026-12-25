@@ -27,6 +27,9 @@ assert.equal(await record.locator('.vat-history-carry').count(),1);
 assert.equal(await mobile.evaluate(()=>window.data.patients.length),1);
 assert.equal(await mobile.evaluate(()=>localStorage.getItem('vat_v1_data')),JSON.parse(before).stored);
 await banner.getByRole('button',{name:'Registrar vacuna',exact:true}).tap();
+const cold=mobile.locator('#vatColdChainOverlay');
+await Promise.race([mobile.locator('#vatV165Patient').waitFor(),cold.waitFor()]);
+if(await cold.isVisible()){await cold.getByRole('spinbutton').fill('5');await cold.getByRole('button',{name:'Guardar registro'}).tap();}
 await mobile.locator('#vatV165Patient').waitFor();
 await mobile.waitForFunction(()=>document.getElementById('vatV165Patient')?.value==='-90001');
 assert.equal(await mobile.locator('#vatV165Patient').inputValue(),'-90001');
@@ -53,4 +56,5 @@ await d.getByRole('button',{name:'Autorizar padrón nacional'}).tap();await d.ge
 await banner.getByRole('button',{name:'Cerrar atención'}).tap();assert.equal(await mobile.locator('#vatNationalAttention').count(),0);assert.deepEqual(nationalErrors,[]);console.log('PASS: expediente nacional nativo, Td de etapa previa, vacunación simulada, identidad única, stock aislado y revocación');
 
 }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
+
 
