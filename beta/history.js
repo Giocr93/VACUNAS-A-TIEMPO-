@@ -109,6 +109,25 @@ function integralHtml(e,p,all,apps){
  }).join("");
  return '<div style="padding:10px 0"><small>'+esc(e.scope)+'</small><h4>Continuidad de esquemas</h4><ul>'+primary+'</ul><h4>Valoración según edad actual</h4><ul>'+e.current.map(g=>'<li><b>'+esc(g.label)+':</b> '+esc(g.detail)+'</li>').join("")+'</ul>'+(e.legacy?legacyHtml(e.legacy):e.child?'<details><summary style="cursor:pointer;font-weight:600">Evaluación del núcleo infantil</summary>'+auditHtml(e.child,true)+'</details>':"")+'<h4>Revisión por etapa</h4>'+report+'</div>';
 }
+// Display continuity for documented Td primary series; the underlying history and clinical engine remain unchanged.
+function currentDisplayApps(apps,active,all){
+ const current=inStage(apps,active);
+ if(!["adult","older"].includes(active.key))return {current,carry:[]};
+ const key=a=>{
+  const family=norm(a.vaccine||a.vaccine_code||"").replace(/[^a-z0-9 ]/g,"").trim();
+  if(!/^(td|toxoide tetanico difterico)$/.test(family))return "";
+  const d=norm(a.dose||a.dose_code||"").trim();
+  return /^(primera|1|1ra|dosis 1|primera dosis)$/.test(d)?"1":/^(segunda|2|2da|dosis 2|segunda dosis)$/.test(d)?"2":/^(tercera|3|3ra|dosis 3|tercera dosis)$/.test(d)?"3":"";
+ };
+ const occupied=new Set(current.map(key).filter(Boolean)),carry=[];
+ for(const a of [...apps].reverse()){
+  const k=key(a);if(!k||occupied.has(k)||a.date>=active.start||!reviewable(a))continue;
+  const previous=all.find(s=>inStage([a],s).length);
+  if(!previous||!["adolescent","adult"].includes(previous.key))continue;
+  occupied.add(k);carry.push(a);
+ }
+ return {current:[...current,...carry],carry};
+}
 function render(p,native,historyOpen=false,integralOpen=false){
  if(!p)return "";
  const on=today(),all=stages(p.birth,on);if(!all.length)return native(p);
@@ -119,7 +138,8 @@ function render(p,native,historyOpen=false,integralOpen=false){
  const legacy=lifetime?.legacy;
  const auditLabel=legacy?.percentage!=null?(legacy.complete?"✓ Núcleo histórico documentado":"Núcleo histórico: "+legacy.percentage+"% documentado"):audit?.supported?(audit.complete?"✓ Núcleo infantil documentado":audit.percentage===null?"Núcleo infantil por verificar":"Núcleo infantil: "+audit.percentage+"% documentado"):childhood?"Antecedentes infantiles por revisar":"Etapa infantil en curso";
  const historyBody='<div class="row no-print" style="flex-wrap:wrap;gap:6px;margin:10px 0">'+all.map(button).join("")+'</div><h4 style="margin:8px 0">'+esc(stage.active?"Aplicaciones de la etapa actual":"Cartilla histórica reconstruida · "+stage.label)+'</h4><small>'+esc(stage.start)+(stage.end?" al "+esc(dayBefore(stage.end)):" en adelante")+'</small>'+table(p,rows)+(!stage.active?'<details style="margin:10px 0"><summary style="cursor:pointer;font-weight:600">Revisar o registrar dictamen profesional</summary>'+assessmentView(p,stage,rows,true)+'</details><button class="btn primary no-print" type="button" data-vat-history-capture="'+stage.key+'">Registrar antecedentes de esta etapa</button>':"");
- const nativeCard=native({...p,__portalVaccinations:inStage(apps,active)});
+ const display=currentDisplayApps(apps,active,all);
+ const nativeCard=native({...p,__portalVaccinations:display.current})+(display.carry.length?'<p class="notice vat-history-carry"><b>Td · antecedentes de etapas anteriores:</b> '+display.carry.map(a=>esc(a.dose)+' · '+esc(a.date)+' · '+esc(a.lot||"Sin lote")).join(" | ")+'. Se muestran para consultar la continuidad documental; conservan su etapa y fecha original. No constituyen una nueva aplicación.</p>':"");
  const panelStyle='style="border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin:8px 0"';
  return '<section class="vat-history-root" data-patient-id="'+esc(p.id)+'"><details class="vat-history-panel" '+panelStyle+(historyOpen?' open':'')+'><summary style="cursor:pointer;font-weight:700">Historial de vacunación · '+apps.length+' registros</summary>'+historyBody+'</details><details class="vat-integral-panel" '+panelStyle+(integralOpen?' open':'')+'><summary style="cursor:pointer;font-weight:700">Evaluación integral · '+esc(auditLabel)+'</summary>'+integralHtml(lifetime,p,all,apps)+'</details>'+nativeCard+'</section>';
 }
@@ -167,6 +187,6 @@ function install(){
   else{const s=stages(p.birth).find(x=>x.key===btn.dataset.vatHistoryCapture&&!x.active);if(s)openCapture(p,s);}
  });
 }
-window.VATBetaHistory={records,stages,inStage,childhoodSummary,assessment,saveReview,render,install};
+window.VATBetaHistory={records,stages,inStage,currentDisplayApps,childhoodSummary,assessment,saveReview,render,install};
 install();
 })();
