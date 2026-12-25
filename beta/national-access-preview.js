@@ -1,4 +1,4 @@
-/* VAT national access v5: offline-only UI. Never contains real clinical data. */
+/* VAT national access v5.1: offline-only UI. Never contains real clinical data. */
 (() => {
   'use strict';
   if (window.VATCloud?.configured?.() !== false) return;
@@ -36,14 +36,14 @@
       sandbox.openVialAudit=[];
     }
     const banner=document.createElement('section');banner.id='vatNationalAttention';banner.className='card';banner.style.cssText='margin:0 0 12px;padding:14px;border-left:5px solid #1595c2';
-    banner.innerHTML='<b>Atención nacional · SIMULACIÓN v5</b><p style="margin:5px 0">Paciente de otra unidad · autorización vigente · registro de prueba en memoria. No modifica el padrón ni el inventario habitual.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-national-vaccinate>Registrar vacuna</button><button type="button" class="btn secondary" data-national-record>Ver expediente</button><button type="button" class="btn secondary" data-national-close>Cerrar atención</button><button type="button" class="btn secondary" data-national-revoke>Revocar autorización</button></div>';
+    banner.innerHTML='<b>Atención nacional · SIMULACIÓN v5.1</b><p style="margin:5px 0">Paciente de otra unidad · autorización vigente · registro de prueba en memoria. No modifica el padrón ni el inventario habitual.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-national-vaccinate>Registrar vacuna</button><button type="button" class="btn secondary" data-national-record>Ver expediente</button><button type="button" class="btn secondary" data-national-correction>Solicitar corrección a unidad A</button><button type="button" class="btn secondary" data-national-close>Cerrar atención</button><button type="button" class="btn secondary" data-national-revoke>Revocar autorización</button></div><p data-national-status role="status" style="margin:6px 0 0"></p>';
     const guard=e=>{
       if(!session)return;
       const button=e.target.closest?.('button,a');if(!button)return;
       const label=(button.textContent||'').trim(),action=button.getAttribute('onclick')||'';
       if(/^(←\s*)?Volver( a pacientes)?$/i.test(label)||/\bpatients\s*\(/.test(action)){e.preventDefault();e.stopImmediatePropagation();endAttention();return;}
       // No changes to foreign identity/history, communication or uncontrolled export in the isolated encounter.
-      if(/Editar datos|Eliminar|Correcci[oó]n|Modificar|Agendar|Portal familiar|WhatsApp|QR del paciente|Imprimir|Exportar|Registrar antecedente|Guardar dictamen|Registrar revisión/i.test(label)||button.matches('[data-vat-history-capture],[data-vat-history-review]')){e.preventDefault();e.stopImmediatePropagation();}
+      if(/Editar datos|Eliminar|Correcci[oó]n|Corregir|Carátula|Guardar revisión|Revisar o registrar dictamen|Modificar|Agendar|Portal familiar|WhatsApp|QR del paciente|Imprimir|Exportar|Registrar antecedente|Guardar dictamen|Registrar revisión/i.test(label)||button.matches('[data-vat-history-capture],[data-vat-history-review]')){e.preventDefault();e.stopImmediatePropagation();}
     };
     session={original,sandbox,view,nav,banner,guard};
     window.data=sandbox;
@@ -54,6 +54,7 @@
     function record(){if(validSession()){window.patientRecord(fixture.id);window.scrollTo(0,0);}}
     function vaccinate(){if(validSession()){window.vatOpenVaccinationFor(fixture.id);window.scrollTo(0,0);}}
     q('[data-national-record]').onclick=record;
+    q('[data-national-correction]').onclick=()=>{if(!validSession())return;events.push('Unidad B: solicitud simulada de corrección a la unidad A');q('[data-national-status]').textContent='Solicitud de corrección simulada registrada en la bitácora. No se alteraron antecedentes.';};
     q('[data-national-vaccinate]').onclick=vaccinate;
     q('[data-national-close]').onclick=()=>endAttention();q('[data-national-revoke]').onclick=()=>endAttention(true);
     const decorate=()=>{
@@ -62,7 +63,7 @@
       if(root){
         for(const button of root.querySelectorAll('button,a')){
           const label=(button.textContent||'').trim();
-          if(/Editar datos|Eliminar|Correcci[oó]n|Modificar|Agendar|Portal familiar|WhatsApp|QR del paciente|Imprimir|Exportar|Registrar antecedente|Guardar dictamen|Registrar revisión/i.test(label)||button.matches('[data-vat-history-capture],[data-vat-history-review]'))button.hidden=true;
+          if(/Editar datos|Eliminar|Correcci[oó]n|Corregir|Carátula|Guardar revisión|Revisar o registrar dictamen|Modificar|Agendar|Portal familiar|WhatsApp|QR del paciente|Imprimir|Exportar|Registrar antecedente|Guardar dictamen|Registrar revisión/i.test(label)||button.matches('[data-vat-history-capture],[data-vat-history-review]'))button.hidden=true;
         }
       }
       const sel=view.querySelector('#vatV165Patient');
@@ -85,6 +86,7 @@
       return true;
     }
   };
+  document.addEventListener('click',e=>{if(!session)return;const b=e.target.closest?.('button');if(b&&/^Cerrar sesión$/i.test(b.textContent.trim()))endAttention();},true);
   window.addEventListener('hashchange',()=>{if(session&&!['#/patients','#/vaccination'].includes(location.hash))endAttention();});
   function open(){
     if(document.getElementById('vatNationalDemo'))return;
@@ -98,7 +100,7 @@
     panel.style.setProperty('top',Math.ceil(warning?.getBoundingClientRect().bottom||0)+'px','important');
     panel.innerHTML=`<div style="max-width:1100px;margin:0 auto;padding-bottom:24px">
       <header style="position:sticky;top:0;z-index:2;background:#f2f6fa;padding:8px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px">
-       <div><h2 id="vatNationalTitle" style="margin:0;font-size:1.25rem">Consulta nacional</h2><small>Prueba v5 · Sin sincronización</small></div>
+       <div><h2 id="vatNationalTitle" style="margin:0;font-size:1.25rem">Consulta nacional</h2><small>Prueba v5.1 · Sin sincronización</small></div>
        <button type="button" class="btn secondary" data-close>Cerrar</button>
       </header>
       <section data-controls style="background:white;border-radius:16px;padding:16px;margin-bottom:12px;border:1px solid #dbe5ed">
@@ -172,3 +174,4 @@
   }
   new MutationObserver(mount).observe(document.body,{childList:true,subtree:true});mount();
 })();
+
