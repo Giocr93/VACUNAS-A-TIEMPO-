@@ -530,7 +530,15 @@ shutil.copyfile(Path("beta/poa-targets.js"),OUT/"beta-poa-targets.js")
 html=replace_once(html,"</body>",'<script src="beta-poa-targets.js?v=1"></script></body>')
 # Synthetic national-access preview, no cloud connection and no real patient data.
 shutil.copyfile(Path("beta/national-access-preview.js"),OUT/"beta-national-access-preview.js")
-html=replace_once(html,"</body>",'<script src="beta-national-access-preview.js?v=2"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-national-access-preview.js?v=3"></script></body>')
+# Avoid legacy script that was already failing during parse: duplicate global const.
+html,n=re.subn(r'<script\b[^>]*\bid="vat-v193-module"[^>]*></script>', '', html)
+assert n==1, "Expected duplicate legacy cartilla script"
+# Offline-only cloud stub remains frozen; do not attempt to wrap its getClient.
+admin_module=OUT/"js/modules/module-76-vat-v1931658-admin-offline-excel.js"
+admin_text=admin_module.read_text("utf-8")
+admin_text=replace_once(admin_text,"patchSignup();patchSupabaseSignUp();ensureVaccinatedTab();","patchSignup();if(window.VATCloud?.configured?.()===true)patchSupabaseSignUp();ensureVaccinatedTab();")
+admin_module.write_text(admin_text,"utf-8")
 for path in ("index.html","Vacunas_a_Tiempo.html","vacunas_a_tiempo.html"): (OUT/path).write_text(html,"utf-8")
 # Do not serve the original service worker, manifest, backend functions or redirect configuration.
 assert not (OUT/"service-worker.js").exists()
