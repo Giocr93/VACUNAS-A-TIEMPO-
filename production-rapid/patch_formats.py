@@ -51,7 +51,7 @@ def patch(out):
  r=replace_once(r,"cols=custom||VC[group][key]||VC[group][`${V}|${D==='U'?'1':'U'}`]","cols=window.VATRDAmodel?window.VATRDAmodel.mapCenso(v,p,window.VATRDAmodel.age(p.birth,d)||{years:-1}).cols:custom||VC[group][key]")
  r=replace_once(r,"function target06(v,p,d){","function target06(v,p,d){if(window.VATRDAmodel){const a=window.VATRDAmodel.age(p.birth,d),t=a&&window.VATRDAmodel.map06(v,p,a);if(!t||!t.row||t.col==='Y')return null;return {side:t.sheet===4?'front':'back',row:t.row,col:window.VATRDAmodel.colNum(t.col)-4}}")
  r=replace_once(r,"function dailyAudit(d=dateSel()){","function dailyAudit(d=dateSel()){if(window.VATRDAmodel){const m=window.VATRDAmodel.plan(appRows(d,true),window.data?.patients||[],d);return {count:m.detail.length,issues:m.detail.flatMap(x=>x.issues.map(reason=>({id:x.id,reason})))}}")
- r=replace_once(r,"Vista fiel de las plantillas oficiales. La aplicación solo escribe sobre los espacios correspondientes.","Vista preliminar. Descarga el Excel BETA y verifica la hoja de conciliación antes de imprimir.")
+ r=replace_once(r,"Vista fiel de las plantillas oficiales. La aplicación solo escribe sobre los espacios correspondientes.","Vista preliminar. Para RDA, verifica la hoja de conciliación del Excel. Anexos H y G: impresión/PDF; Excel fuente sin llenar.")
  # RDA: strict identity where IDs exist, unit scoping, shared model and official image coordinates.
  r=replace_once(r,"return (k.ids.length&&ids.some(x=>k.ids.includes(x)))||(k.emails.length&&emails.some(x=>k.emails.includes(x)))||(k.names.length&&names.some(x=>k.names.includes(x)))","return ids.length&&k.ids.length?ids.some(x=>k.ids.includes(x)):emails.length&&k.emails.length?emails.some(x=>k.emails.includes(x)):false")
  r=replace_once(r,"&&appliedHere(v)&&(!own||belongs(v))","&&appliedHere(v)&&(!v.unitId||String(v.unitId)===unitId())&&(!own||belongs(v))")
@@ -129,6 +129,12 @@ def patch(out):
  r=replace_once(r,"ys=[2806,2832,2858,2884,2909,2938,2971,3002]","ys=[2789,2815,2840,2866,2892,2918,2944,2970]")
  r=replace_once(r,"blueText(735,ys[i],v,20","blueText(687,ys[i],v,20")
  r=replace_once(r,"blueText(735,3036,","blueText(687,2997,")
+ # Do not silently chart absent or malformed clock readings at midnight.
+ r=replace_once(r,"let mins=minutes(r.slot);if(!mins&&r.recordedAt){const dt=new Date(r.recordedAt);if(!Number.isNaN(+dt))mins=dt.getHours()*60+dt.getMinutes()}","const match=String(r.slot||'').match(/^([01]?[0-9]|2[0-3]):([0-5][0-9])$/);if(!match)continue;const mins=Number(match[1])*60+Number(match[2]);if(temperature(r)==null)continue;")
+ # The H template consists of two copies on one portrait page.
+ r=replace_once(r,"['06p','1a','1b','1c','h'].includes(key)?'landscape':'portrait'","['06p','1a','1b','1c'].includes(key)?'landscape':'portrait'")
+ # Preserve the emergency contact fields from the G template; do not mask them.
+ r=replace_once(r,'svg+=`<rect x="1430" y="2958" width="915" height="115" fill="#fff"/>`;','')
  # Do not mark missing or maintenance-only readings normal; decimal measurements must remain accurate.
  r=replace_once(r,"if(!valid.length){o.normal++;continue}","if(!valid.length){o.no++;continue}")
  r=replace_once(r,"const vals=valid.map(r=>Math.trunc(Number(r.temperature))).filter(Number.isFinite)","const vals=valid.map(temperature).filter(v=>v!=null)")

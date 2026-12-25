@@ -16,5 +16,15 @@ let h=api.renderH(),g=api.renderG();
 assert.match(h,/viewBox="0 0 1495 1874"/);assert.match(h,/cx="1038" cy="355\.4"/);assert.equal((h.match(/<circle /g)||[]).length,1);
 assert.match(g,/viewBox="0 0 2375 3080"/);assert.match(g,/cx="447" cy="975/);assert.equal((g.match(/<circle /g)||[]).length,1);
 assert.match(api.renderCenso('1a'),/anexo_1a_clean.png/);
+// Month spanning six calendar weeks; missing temperatures are never plotted as zero.
+fields.vatFormatMonth.value='2026-08';
+data.coldChainTemperatures.push(
+ {type:'fridge',unitId:'u',equipmentId:'REF-1',date:'2026-08-01',slot:'08:00',temperature:8},
+ {type:'fridge',unitId:'u',equipmentId:'REF-1',date:'2026-08-31',slot:'08:00',temperature:2},
+ {type:'fridge',unitId:'u',equipmentId:'REF-1',date:'2026-08-31',slot:'12:00',temperature:null},
+ {type:'fridge',unitId:'other',equipmentId:'REF-1',date:'2026-08-31',slot:'16:00',temperature:4},
+ {type:'fridge',unitId:'u',equipmentId:'REF-1',date:'2026-08-31',slot:'',temperature:4});
+const six=api.renderG();assert.equal((six.match(/<circle /g)||[]).length,2);assert(!six.includes('NaN'));
+if(process.env.VAT_FORMAT_RENDER_DIR){const path=require('node:path');fs.mkdirSync(process.env.VAT_FORMAT_RENDER_DIR,{recursive:true});for(const [k,html] of Object.entries({h,g,six,cn:api.renderCenso('1a'),rda:api.render06()}))fs.writeFileSync(path.join(process.env.VAT_FORMAT_RENDER_DIR,k+'.html'),html)}
 permitted=false;assert.equal(api.appRows(day,true).length,0);assert.match(api.renderH(),/no autorizada/);
 console.log('PASS: unit and vaccinator scope, history excluded, real H/G geometry, access denied without permission');

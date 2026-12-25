@@ -32,6 +32,19 @@ def patch(OUT):
  ib=it.index("function entryForLocalBlock",ia)
  it=it[:ia]+"""function linkManualBlock(b,d=inegi()){if(!b?.inegiMapValidated||!b.inegiGeoKey)return null;return (d?.geometries||[]).find(g=>String(g.geoKey)===String(b.inegiGeoKey))||null}
  """+it[ib:]
+ ia=it.index(" function entryForLocalBlock(")
+ ib=it.index("function cacheHealthy(",ia)
+ it=it[:ia]+"""function entryForLocalBlock(b,a,d){return linkManualBlock(b,d)}
+ """+it[ib:]
+ # The previous normalizer stripped "Calle/Avenida" before comparing the prefix,
+ # so startsWith("") always discarded the official road type.
+ it=replace_once(it,"if(!type||/NINGUNO/i.test(type)||norm(name).startsWith(norm(type)))return name;","const canon=x=>String(x).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().trim();if(!type||/NINGUNO/i.test(type)||canon(name)===canon(type)||canon(name).startsWith(canon(type)+' '))return name;")
+ # Validate official feature identity and geometry before replacing the cache.
+ it=replace_once(it,"const mf=featureList(mz),rf=featureList(roads),mapped={},geometries=[],allStreets=","const mf=featureList(mz),rf=featureList(roads),mapped={},geometries=[],seenGeo=new Set(),shortDuplicates=new Set(),allStreets=")
+ it=replace_once(it,"if(!ageb||!mza)continue;const entry={geoKey:geo||`${ageb}|${mza}`","if(!/^30028[0-9]{4}[0-9]{3}[0-9A-Z][0-9]{3}$/.test(geo)||geo.slice(9,13)!==ageb||geo.slice(13)!==mza||!['Polygon','MultiPolygon'].includes(f.geometry?.type)||!f.geometry.coordinates?.length||seenGeo.has(geo))throw Error('Manzana INEGI inválida o duplicada: '+geo);seenGeo.add(geo);const entry={geoKey:geo")
+ it=replace_once(it,"mapped[`${ageb}|${mza}`]=entry;geometries.push(entry)","const short=ageb+'|'+mza;if(mapped[short]){delete mapped[short];shortDuplicates.add(short)}else if(!shortDuplicates.has(short))mapped[short]=entry;geometries.push(entry)")
+ it=replace_once(it,"const roadGeometries=rf.map(f=>({label:roadLabel(f),geometry:f.geometry||null}))","if((mz?.totalReg!=null&&Number(mz.totalReg)!==mf.length)||(roads?.totalReg!=null&&Number(roads.totalReg)!==rf.length))throw Error('Respuesta INEGI incompleta');if(rf.some(f=>{const k=String(prop(f,'cvegeo','cve_geo'));return k?!k.startsWith(ENT+MUN):String(prop(f,'cve_ent'))!==ENT||String(prop(f,'cve_mun'))!==MUN}))throw Error('Vialidades de otro municipio');const roadGeometries=rf.map(f=>({label:roadLabel(f),locality:String(prop(f,'cve_loc')||'').padStart(4,'0'),geometry:f.geometry||null}))")
+ it=replace_once(it,"source:'INEGI Marco Geoestadístico · municipio 30/028'","source:String(mz?.metadatos?.Fuente_informacion_vectorial||'INEGI Marco Geoestadístico')+' · municipio 30/028'")
  ia=it.index("function applyInegiToLocal(d={blocks:{}}){")
  ib=it.index("function fillDatalists()",ia)
  it=it[:ia]+"""function applyInegiToLocal(){const st=localState(),api=window.VATTerritorialCensus,bs=st.blocks||[];return{filled:bs.filter(b=>api?.blockConfigured?.(b)).length,partial:bs.filter(b=>!api?.blockConfigured?.(b)).length,total:bs.length,ambiguous:bs.filter(b=>b.inegiNeedsSectorDisambiguation).length,manual:bs.filter(b=>b.boundarySource==='MANUAL').length}}
@@ -45,6 +58,7 @@ def patch(OUT):
  it=it[:ia]+"""async function importMunicipalGeoJSON(mz,roads){const mf=featureList(mz),rf=featureList(roads),prefix=ENT+MUN;if(!mf.length||!rf.length)throw Error('Selecciona los dos archivos GeoJSON del municipio.');if(mf.some(f=>!String(prop(f,'cvegeo','cve_geo')).startsWith(prefix)))throw Error('Las manzanas no corresponden a Boca del Río.');if(rf.some(f=>{const k=String(prop(f,'cvegeo','cve_geo')),e=String(prop(f,'cve_ent')),m=String(prop(f,'cve_mun'));return k?!k.startsWith(prefix):!(e.padStart(2,'0')===ENT&&m.padStart(3,'0')===MUN)}))throw Error('Las vialidades no corresponden a Boca del Río.');const d=buildInegiPayload(mz,roads);if(!cacheHealthy(d))throw Error('El catálogo es incompleto; no se reemplazó el anterior.');d.source='GeoJSON municipal importado por personal · verificar procedencia INEGI';await storeInegi(d);fillDatalists();return d}
  """+it[ia:]
  it=replace_once(it,"cache:inegi,resolveLocal,","cache:inegi,streetsForGeometry,importMunicipalGeoJSON,resolveLocal,")
+ it=replace_once(it,"function streetsForGeometry(entry,d){if(!entry?.geometry)return{streets:[],rotation:0,confidence:'partial'};const roads=(d?.roadGeometries||[]).map(r=>","function streetsForGeometry(entry,d){if(!entry?.geometry)return{streets:[],rotation:0,confidence:'partial'};const loc=String(entry.geoKey||entry.key||'').slice(5,9),roads=(d?.roadGeometries||[]).filter(r=>!r.locality||r.locality===loc).map(r=>")
  ip.write_text(it,"utf-8")
  hp=OUT/"js/modules/module-66-vat-v193164-territorial-census.js"
  ht=hp.read_text("utf-8")
@@ -130,6 +144,8 @@ def patch(OUT):
   const original=window[name];if(typeof original==='function')window[name]=function(...args){if(!allowedCensus()||!ensureScope())return false;return original.apply(this,args)}
  }
  """)
+ # Official municipal API (2025-12): all five listed AGEB belong to locality Veracruz 0037.
+ ct=replace_once(ct,"municipality:'Boca del Río',locality:seed.locality||''","municipality:'Boca del Río',municipalityCode:'028',localityCode:['0286','0680','0695','0708','0888'].includes(seed.ageb)?'0037':'',locality:seed.locality||''")
  # Old imported snapshots may contain explicitly foreign rows. Keep them intact, but
  # do not expose them in the legacy map or allow a destructive territorial edit.
  ct=replace_once(ct,"function allowedCensus(){","function foreignCensus(){return [...census.areas,...census.blocks,...census.homes,...census.visits].some(x=>[x.unitId,x.unit_id,x.registeredUnitId].filter(Boolean).some(v=>String(v)!==censusUnit))}\n function allowedCensus(){")
@@ -193,6 +209,9 @@ def patch(OUT):
    s=s.replace("new MutationObserver(inject).observe(doc.body,{subtree:true,childList:true});","root.addEventListener('vat:unit-context-changed',close);new MutationObserver(inject).observe(doc.body,{subtree:true,childList:true});")
   if src=='census-households.js':
    s=replace_once(s,"(h.unitId&&S(h.unitId)!==unit)","[h.unitId,h.unit_id,h.registeredUnitId].map(S).filter(Boolean).some(v=>v!==S(unit))")
+  if src=='inegi-map.js':
+   s=replace_once(s,"loc=S(a?.localityCode);","loc=S(a?.localityCode)||(((!ent||pad(ent,2)==='30')&&(!mun||pad(mun,3)==='028')&&(a?.preloaded||/BOCA DEL R[IÍ]O/i.test(a?.municipality||'')||pad(mun,3)==='028')&&['0286','0680','0695','0708','0888'].includes(pad(up(a?.ageb),4)))?'0037':'');")
+   s=replace_once(s,"+' geometrías oficiales en este AGEB. Los sectores de la unidad se vinculan por separado.'","+' geometrías oficiales en este AGEB (localidad '+(scope(a)?.loc||'por confirmar')+'). Los sectores de la unidad se vinculan por separado.'")
   if src=='inegi-map.js':
    s=replace_once(s,"const hs=(s.homes||[]).filter(h=>S(h.blockId)===S(b.id))","const hs=(s.homes||[]).filter(h=>S(h.blockId)===S(b.id)&&[h.unitId,h.unit_id,h.registeredUnitId].map(S).filter(Boolean).every(v=>v===S(unit)))")
   (OUT/'js/modules'/dest).write_text(s)
