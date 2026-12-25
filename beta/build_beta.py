@@ -560,7 +560,7 @@ html=html.replace("module-01.js?v=2.3.4.22","module-01.js?v=2.3.4.22-national5")
 html=html.replace("module-17-vat-h5s4-record-sync.js?v=2.3.4.22","module-17-vat-h5s4-record-sync.js?v=2.3.4.22-national5")
 # Synthetic national-access preview, no cloud connection and no real patient data.
 shutil.copyfile(Path("beta/national-access-preview.js"),OUT/"beta-national-access-preview.js")
-html=replace_once(html,"</body>",'<script src="beta-national-access-preview.js?v=5"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-national-access-preview.js?v=5.1"></script></body>')
 # Avoid legacy script that was already failing during parse: duplicate global const.
 html,n=re.subn(r'<script\b[^>]*\bid="vat-v193-module"[^>]*></script>', '', html)
 assert n==1, "Expected duplicate legacy cartilla script"
