@@ -116,6 +116,7 @@ def patch(OUT):
  ct=replace_once(ct,"(window.data?.patients||[]).slice().sort((a,b)=>full(a).localeCompare(full(b),'es'))","(window.VATCensusReview?.inspect(census,window.data?.patients||[],ensureScope()).rows.map(r=>r.p)||[]).sort((a,b)=>full(a).localeCompare(full(b),'es'))")
  ct=replace_once(ct,'function assignmentFor(patientId){const h=linkedHome(patientId);','function assignmentFor(patientId){if(!ensureScope())return null;const r=window.VATCensusReview?.inspect(census,window.data?.patients||[],censusUnit).rows.find(x=>x.id===String(patientId));if(r?.status!==\'linked\')return null;const h=r.homes[0];')
  ct=replace_once(ct,"const u=window.VATUnitContext?.currentUnit?.()||'',rows=window.data?.patients||[]","const u=ensureScope(),rows=window.data?.patients||[]")
+ ct=replace_once(ct,"pp=rows.find(x=>String(x.id)===patientId)","pp=r?.p")
  ct=replace_once(ct,"if(!u||!r||!pp||r.status==='review')","if(!u||!window.VATIdentity?.allowed?.('patients')&&!allowedCensus()||!r||!pp||r.status==='review')")
  ct=replace_once(ct,"if(b.inegiNeedsReview||b.inegiNeedsSectorDisambiguation)","if(b.inegiNeedsReview||b.inegiNeedsSectorDisambiguation)")
  ct=replace_once(ct,"censusLocationUpdatedAt:new Date().toISOString()});","censusLocationUpdatedAt:new Date().toISOString(),censusPending:false});")
@@ -129,6 +130,11 @@ def patch(OUT):
   const original=window[name];if(typeof original==='function')window[name]=function(...args){if(!allowedCensus()||!ensureScope())return false;return original.apply(this,args)}
  }
  """)
+ # Old imported snapshots may contain explicitly foreign rows. Keep them intact, but
+ # do not expose them in the legacy map or allow a destructive territorial edit.
+ ct=replace_once(ct,"function allowedCensus(){","function foreignCensus(){return [...census.areas,...census.blocks,...census.homes,...census.visits].some(x=>[x.unitId,x.unit_id,x.registeredUnitId].filter(Boolean).some(v=>String(v)!==censusUnit))}\n function allowedCensus(){")
+ ct=replace_once(ct,"census=state();document.getElementById('view').innerHTML=setup()+populationMatrix()+identification()+areaOverview()+analytics()+map()+legend()+population()","census=state();if(foreignCensus()){document.getElementById('view').innerHTML='<div class=\"notice\">Hay registros territoriales de otra unidad en el respaldo local. Se conservaron sin cambios. Revisa la procedencia antes de modificar el catálogo.</div>'+populationMatrix();return}document.getElementById('view').innerHTML=setup()+populationMatrix()+identification()+areaOverview()+analytics()+map()+legend()+population()")
+ ct=replace_once(ct,"if(!activeCensusUnit()||activeCensusUnit()!==censusUnit)return false;","if(!activeCensusUnit()||activeCensusUnit()!==censusUnit||foreignCensus())return false;")
  # Keep heavy croquis isolated (the old unscoped IndexedDB key remains untouched).
  ct=replace_once(ct,"const maps=heavyMapPayload();if(!Object.keys(maps).length","const id=activeCensusUnit(),maps=heavyMapPayload();if(!id||id!==censusUnit||!Object.keys(maps).length")
  ct=replace_once(ct,"window.VATStorage.put(MAP_STORE_KEY,maps,{entity:'territorialCensusMaps',unitId:window.VATUnitContext?.currentUnit?.()||null})","window.VATStorage.put(MAP_STORE_KEY+':'+id,maps,{entity:'territorialCensusMaps',unitId:id})")
@@ -185,6 +191,8 @@ def patch(OUT):
    s=replace_once(s,"if(v.deleted||v._deleted||v.cancelled","if(v._globalHistoryReference||v.readOnlyGlobal||v.deleted||v._deleted||v.cancelled")
    s=s.replace("v.applicationUnitId,v.appliedUnitId","v.applicationUnitId,v.appliedUnitId,v.appliedAtUnitId")
    s=s.replace("new MutationObserver(inject).observe(doc.body,{subtree:true,childList:true});","root.addEventListener('vat:unit-context-changed',close);new MutationObserver(inject).observe(doc.body,{subtree:true,childList:true});")
+  if src=='census-households.js':
+   s=replace_once(s,"(h.unitId&&S(h.unitId)!==unit)","[h.unitId,h.unit_id,h.registeredUnitId].map(S).filter(Boolean).some(v=>v!==S(unit))")
   if src=='inegi-map.js':
    s=replace_once(s,"const hs=(s.homes||[]).filter(h=>S(h.blockId)===S(b.id))","const hs=(s.homes||[]).filter(h=>S(h.blockId)===S(b.id)&&[h.unitId,h.unit_id,h.registeredUnitId].map(S).filter(Boolean).every(v=>v===S(unit)))")
   (OUT/'js/modules'/dest).write_text(s)

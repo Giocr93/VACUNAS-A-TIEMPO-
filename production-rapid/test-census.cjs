@@ -5,6 +5,6 @@ for(const name of ['census-worklist','census-households','census-population','in
  const filename=path.resolve(__dirname,'../beta/test-'+name+'.cjs');
  let src=fs.readFileSync(filename,'utf8').replaceAll('beta-dist/js/modules/','release-dist/js/modules/');
  for(const [from,to] of Object.entries(names))src=src.replaceAll("'./"+from+"'","'../release-dist/js/modules/module-"+to+".js'");
- if(name==='household-assignment')src=src.replace('VATUnitContext:{','VATIdentity:{allowed:()=>true},VATUnitContext:{').replace('const c={window,census,','const c={window,census,ensureScope:()=> "u",allowedCensus:()=>true,');
+ if(name==='household-assignment')src=src.replace('VATUnitContext:{','VATIdentity:{allowed:()=>true},VATUnitContext:{').replace('patients:[p]',"patients:[{id:1,unitId:'other',name:'Foreign'},p]").replace('const c={window,census,','const c={window,census,ensureScope:()=> "u",allowedCensus:()=>true,');
  const test=new Module(filename,module);test.filename=filename;test.paths=module.paths;test._compile(src,filename);
 }
