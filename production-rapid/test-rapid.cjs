@@ -98,5 +98,33 @@ console.log('PASS: production CURP and catalog core; strict unit and explicit al
  await page.waitForFunction(()=>document.querySelector('#view .vat-history-root[data-patient-id="333"] > .vat-stage-integral-panel > summary')?.textContent==='Evaluación integral · Información insuficiente',null,{timeout:10000});
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('vat_v1_data')).patients.find(p=>p.id===333).clinicalProfile.historicalReviews[0].status),'unknown');
  console.log('PASS: native patient record, collapsed history and evaluation, stages, persistent professional review; no foreign history.');
+ // The compiled census must show registered patients even before territorial assignment.
+ await page.evaluate(()=>{
+   window.data.patients.push({id:444,name:'Pendiente Sintético',birth:'2024-01-01',registeredUnitId:'test-unit'},
+    {id:555,name:'Sin unidad',birth:'2024-01-01'},{id:666,name:'Referencia',birth:'2024-01-01',registeredUnitId:'test-unit',_globalReference:true});
+   const a={id:'test-a',ageb:'0286',sector:'1',unitId:'test-unit'},b={id:'test-b',areaId:a.id,code:'7',north:'Calle 1',east:'Calle 2',south:'Calle 3',west:'Calle 4'};
+   localStorage.setItem('vat_territorial_census_v1',JSON.stringify({areas:[a],blocks:[b],homes:[{id:'h1',blockId:b.id,consecutive:1,status:'1',patientIds:[111]},{id:'h2',blockId:b.id,consecutive:2,status:'1',patientIds:[333]},{id:'h3',blockId:b.id,consecutive:3,status:'1',patientIds:[333]}],visits:[],activeArea:a.id,activeBlock:b.id}));
+   document.getElementById('title').textContent='Censo nominal';window.nominalCensus();
+ });
+ const pop=page.locator('#vatCensusPopulationBETA');
+ await pop.locator('.vcp-stat').first().waitFor({timeout:10000});
+ const readCounts=()=>pop.locator('.vcp-metrics').first().locator('.vcp-stat b').allTextContents();
+ assert.deepEqual(await readCounts(),['4','1','2','1']);
+ await pop.locator('[data-level]').selectOption('sector');
+ await pop.getByText('1 personas',{exact:false}).first().waitFor();
+ await page.getByRole('button',{name:'Revisar pacientes',exact:true}).click();
+ const dlg=page.locator('dialog.vat-census-review');
+ await dlg.getByText('Pendiente Sintético',{exact:true}).waitFor();
+ assert.equal(await dlg.getByText('Sin unidad',{exact:true}).count(),0);
+ assert.equal(await dlg.getByText('Otro',{exact:true}).count(),0);
+ await page.evaluate(()=>{document.querySelector('dialog.vat-census-review [data-close]').click();window.VATTerritorialCensus.assignPatient(444,'test-a','test-b',4);window.VATTerritorialCensus.render()});
+ await pop.locator('.vcp-stat').first().waitFor();
+ assert.deepEqual(await readCounts(),['4','2','1','1']);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('vat_v1_data')).patients.find(p=>p.id===444).censusPending),false);
+ await page.evaluate(()=>{const u=window.VATIdentity.current();u.unitId='test-other';window.VATUnitContext.activate('test-other');window.VATUnitContext.markReady();window.nominalCensus()});
+ await pop.locator('.vcp-stat').first().waitFor();
+ assert.deepEqual(await readCounts(),['0','0','0','0']);
+ assert.equal(await page.evaluate(()=>window.VATTerritorialCensus.state().areas.length),0);
+ console.log('PASS: real census UI, registered/linked/pending/review counts, manual assignment and isolated unit switch.');
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)})
