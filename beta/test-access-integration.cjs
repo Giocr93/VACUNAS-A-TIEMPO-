@@ -17,15 +17,40 @@ await mobile.evaluate(()=>window.patients());await mobile.getByRole('button',{na
 const d=mobile.locator('#vatNationalDemo');await d.getByRole('button',{name:'Consultar expediente'}).tap();await d.getByRole('heading',{name:'Consulta bloqueada'}).waitFor();assert.equal(await d.getByText('Paciente de prueba',{exact:false}).count(),0);
 await d.getByRole('button',{name:'Autorizar padrón nacional'}).tap();await d.getByText('Autorización vigente',{exact:true}).waitFor();
 const before=await mobile.evaluate(()=>JSON.stringify({patients:window.data.patients,vaccinations:window.data.vaccinations,stored:localStorage.getItem('vat_v1_data')}));
-await d.getByRole('button',{name:'Consultar expediente'}).tap();await d.getByRole('heading',{name:'Expediente autorizado'}).waitFor();await d.getByRole('heading',{name:'Paciente de prueba',exact:true}).waitFor();
-assert.equal(await d.locator('.smart-record').count(),1);assert.equal(await d.locator('.smart-record .lc-cartilla[data-life-stage="man"]').count(),1);assert.equal(await d.locator('.smart-record .lc-table').count(),2);
-assert.equal(await d.locator('.smart-timeline .smart-time-item').count(),3);assert.equal(await d.locator('.lc-table').getByText('DEMO-INF-001',{exact:true}).count(),1);assert.equal(await d.locator('.smart-record button,.vat-integral-panel').count(),0);
-assert.equal(await d.locator('[data-controls]').isVisible(),false);assert.equal(await mobile.evaluate(()=>JSON.stringify({patients:window.data.patients,vaccinations:window.data.vaccinations,stored:localStorage.getItem('vat_v1_data')})),before);
-await d.getByRole('button',{name:'Volver a controles'}).tap();assert.equal(await d.locator('.smart-record').count(),0);await d.getByRole('button',{name:'Consultar expediente'}).tap();
-await d.getByRole('button',{name:'Solicitar corrección a unidad A'}).tap();await d.getByRole('button',{name:'Solicitud registrada (prueba)'}).waitFor();
-await d.getByRole('button',{name:'Revocar autorización'}).tap();await d.getByRole('heading',{name:'Consulta bloqueada'}).waitFor();assert.equal(await d.locator('.smart-record').count(),0);assert.equal(await d.locator('.lc-cartilla').count(),0);
+await d.getByRole('button',{name:'Consultar expediente'}).tap();await d.waitFor({state:'detached'});
+const banner=mobile.locator('#vatNationalAttention');await banner.waitFor();
+const record=mobile.locator('#view .smart-record');await record.waitFor();await record.getByRole('heading',{name:'Paciente de prueba',exact:true}).first().waitFor();
+assert.equal(await record.locator('.lc-cartilla .lc-table').count(),2);
+assert.equal(await record.locator('.lc-table').getByText('DEMO-TD-001',{exact:true}).count(),1);
+assert.equal(await record.locator('.lc-table').getByText('2020-01-01',{exact:true}).count(),1);
+assert.equal(await record.locator('.vat-history-carry').count(),1);
+assert.equal(await mobile.evaluate(()=>window.data.patients.length),1);
+assert.equal(await mobile.evaluate(()=>localStorage.getItem('vat_v1_data')),JSON.parse(before).stored);
+await banner.getByRole('button',{name:'Registrar vacuna',exact:true}).tap();
+await mobile.locator('#vatV165Patient').waitFor();
+await mobile.waitForFunction(()=>document.getElementById('vatV165Patient')?.value==='-90001');
+assert.equal(await mobile.locator('#vatV165Patient').inputValue(),'-90001');
+assert.equal(await mobile.evaluate(()=>window.data.vaccinations.length),3);
+// Exercise the actual clinical gate and simulated stock transaction with one synthetic current dose.
+await mobile.evaluate(()=>{
+ const p=window.data.patients[0],lot=window.data.inventory.find(x=>x.lot==='DEMO-TD-ABIERTO');
+ const date=window.isoToday(),vaccine='Td',row={mode:'current',date,vaccine,dose:'Segunda',route:VATClinicalSafety.expectedRoute(vaccine),site:VATClinicalSafety.expectedSite(vaccine,p,date),lotId:lot.id,index:1,row:{querySelector:()=>null}};
+ const check=VATClinicalSafety.gate({patient:p,row,lot,batch:[row]});if(!check.ok||check.warnings.length)throw Error(JSON.stringify(check));
+ const original=window.vatV165Collect;const originalConfirm=window.confirm;
+ try{window.vatV165Collect=()=>[row];window.confirm=()=>true;document.getElementById('vatV165Vaccinator').value='Enfermería DEMO';document.getElementById('vatV165Reviewed').checked=true;VATClinicalSafety.save();}
+ finally{window.vatV165Collect=original;window.confirm=originalConfirm;}
+});
+await mobile.waitForFunction(()=>window.data.vaccinations.some(v=>v.nationalDemo&&v.dose==='Segunda'));
+await record.waitFor();assert.equal(await mobile.evaluate(()=>window.data.patients.length),1);
+assert.equal(await mobile.evaluate(()=>window.data.vaccinations.filter(v=>v.nationalDemo).length),1);
+assert.equal(await mobile.evaluate(()=>localStorage.getItem('vat_v1_data')),JSON.parse(before).stored);
+await banner.getByRole('button',{name:'Revocar autorización'}).tap();
+await d.getByRole('heading',{name:'Consulta bloqueada'}).waitFor();
+assert.equal(await mobile.locator('#vatNationalAttention').count(),0);
+assert.equal(await mobile.evaluate(()=>JSON.stringify({patients:window.data.patients,vaccinations:window.data.vaccinations,stored:localStorage.getItem('vat_v1_data')})),before);
 await d.getByRole('button',{name:'Consultar expediente'}).tap();await d.getByText('La autorización fue revocada. El expediente ya no está disponible para la unidad B.',{exact:true}).waitFor();
-await d.getByRole('button',{name:'Autorizar padrón nacional'}).tap();await d.getByRole('button',{name:'Consultar expediente'}).tap();await d.getByRole('heading',{name:'Expediente autorizado'}).waitFor();
-await d.getByRole('button',{name:'Cerrar',exact:true}).tap();await d.waitFor({state:'detached'});await mobile.getByRole('button',{name:'Consulta nacional (simulación)'}).tap();await d.getByRole('button',{name:'Consultar expediente'}).tap();await d.getByRole('heading',{name:'Expediente autorizado'}).waitFor();await d.getByRole('button',{name:'Cerrar',exact:true}).tap();assert.equal(await mobile.evaluate(()=>JSON.stringify({patients:window.data.patients,vaccinations:window.data.vaccinations,stored:localStorage.getItem('vat_v1_data')})),before);assert.deepEqual(nationalErrors,[]);console.log('PASS: national mobile preview; denied, grant, identity, consultation, correction, revoke, regrant');
+await d.getByRole('button',{name:'Autorizar padrón nacional'}).tap();await d.getByRole('button',{name:'Consultar expediente'}).tap();await banner.waitFor();await record.waitFor();
+await banner.getByRole('button',{name:'Cerrar atención'}).tap();assert.equal(await mobile.locator('#vatNationalAttention').count(),0);assert.deepEqual(nationalErrors,[]);console.log('PASS: expediente nacional nativo, Td de etapa previa, vacunación simulada, identidad única, stock aislado y revocación');
+
 }finally{await browser.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
 
