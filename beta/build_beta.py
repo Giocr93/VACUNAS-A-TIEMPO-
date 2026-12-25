@@ -386,7 +386,7 @@ html=replace_once(html,"</body>",'<script src="beta-historical-clinical.js?v=2">
 shutil.copyfile(Path("beta/lifetime-clinical.js"),OUT/"beta-lifetime-clinical.js")
 html=replace_once(html,"</body>",'<script src="beta-lifetime-clinical.js?v=2"></script></body>')
 shutil.copyfile(Path("beta/history.js"),OUT/"beta-history.js")
-html=replace_once(html,"</body>",'<script src="beta-history.js?v=4"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-history.js?v=5"></script></body>')
 # Keep historical recommendations visible in the clinical review, never as selectable doses.
 hq=OUT/"js/modules/module-03-vat-v166-script.js"
 hq.write_text(replace_once(hq.read_text("utf-8"),"items=[...basics,...special].filter(x=>!(","items=[...basics,...special].filter(x=>!x.reviewOnly&&!("),"utf-8")
@@ -528,9 +528,39 @@ cp.write_text(ct,"utf-8")
 # POA targets entered by the unit, no guessed official denominators.
 shutil.copyfile(Path("beta/poa-targets.js"),OUT/"beta-poa-targets.js")
 html=replace_once(html,"</body>",'<script src="beta-poa-targets.js?v=1"></script></body>')
+# National demo: native attention against an isolated in-memory state; no core persistence or granular queue.
+national_core=OUT/"js/modules/module-01.js"
+nc=national_core.read_text("utf-8")
+nc=replace_once(nc,"function save(){","window.__vatNationalSafeSandboxCore=true;\nfunction save(){\n  if(window.VATBetaNationalSession?.active())return window.VATBetaNationalSession.save();")
+nc=replace_once(nc,"save=function(){\n  const ok=saveV133();","save=function(){\n  if(window.VATBetaNationalSession?.active())return window.VATBetaNationalSession.save();\n  const ok=saveV133();")
+nc=replace_once(nc,"function show(id,b,fromRoute){","function show(id,b,fromRoute){if(window.VATBetaNationalSession?.active()&&!window.VATBetaNationalSession.routeAllowed(id))return;")
+national_core.write_text(nc,"utf-8")
+national_gate=OUT/GATE
+ng=national_gate.read_text("utf-8")
+ng=replace_once(ng," const prelim=[];rows.forEach", " if(window.VATBetaNationalSession?.active()&&!window.VATBetaNationalSession.allowCapture(p,rows)){showErrors(msg,[{message:'La atención nacional no está autorizada o intenta alterar antecedentes.'}]);return}\n const prelim=[];rows.forEach")
+ng=replace_once(ng," const stamp=Date.now(),activeUser=", " if(p.nationalDemoReference&&(!window.VATBetaNationalSession?.active()||!window.VATBetaNationalSession.allowCapture(p,rows))){showErrors(msg,[{message:'La autorización de atención nacional ya no está vigente.'}]);return}\n const stamp=Date.now(),activeUser=")
+ng=replace_once(ng,"window.VATClinicalSafety={","window.__vatNationalSafeSandboxGate=true;window.VATClinicalSafety={")
+ng=replace_once(ng,"if(typeof window.patientRecord==='function')window.patientRecord(p.id)","if(p.nationalDemoReference&&!window.VATBetaNationalSession?.active())return;if(typeof window.patientRecord==='function')window.patientRecord(p.id)")
+national_gate.write_text(ng,"utf-8")
+national_sync=OUT/"js/modules/module-17-vat-h5s4-record-sync.js"
+ns=national_sync.read_text("utf-8")
+ns=replace_once(ns,"function captureChanges(){","function captureChanges(){if(window.VATBetaNationalSession?.active())return [];")
+ns=replace_once(ns,"function persistMain(){","function persistMain(){if(window.VATBetaNationalSession?.active())return;")
+ns=replace_once(ns,"async function runSync(options={}){","async function runSync(options={}){if(window.VATBetaNationalSession?.active())return {ok:false,reason:'national_demo'};")
+national_sync.write_text(ns,"utf-8")
+national_wa=OUT/"js/modules/module-27-vat-v1921-whatsapp-auto.js"
+nw=national_wa.read_text("utf-8")
+nw=replace_once(nw,"function reconcile(){","function reconcile(){if(window.VATBetaNationalSession?.active())return read();")
+nw=replace_once(nw,"async function pushPending(){","async function pushPending(){if(window.VATBetaNationalSession?.active())return {ok:false,reason:'national_demo'};")
+nw=replace_once(nw,"window.save=function(){const r=oldSave","window.save=function(){if(window.VATBetaNationalSession?.active())return window.VATBetaNationalSession.save();const r=oldSave")
+national_wa.write_text(nw,"utf-8")
+html=html.replace("module-27-vat-v1921-whatsapp-auto.js?v=2.3.4.22","module-27-vat-v1921-whatsapp-auto.js?v=2.3.4.22-national5")
+html=html.replace("module-01.js?v=2.3.4.22","module-01.js?v=2.3.4.22-national5").replace("module-72-vat-v1931651-clinical-safety-gate.js?v=2.3.4.22","module-72-vat-v1931651-clinical-safety-gate.js?v=2.3.4.22-national5")
+
+html=html.replace("module-17-vat-h5s4-record-sync.js?v=2.3.4.22","module-17-vat-h5s4-record-sync.js?v=2.3.4.22-national5")
 # Synthetic national-access preview, no cloud connection and no real patient data.
 shutil.copyfile(Path("beta/national-access-preview.js"),OUT/"beta-national-access-preview.js")
-html=replace_once(html,"</body>",'<script src="beta-national-access-preview.js?v=4"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-national-access-preview.js?v=5"></script></body>')
 # Avoid legacy script that was already failing during parse: duplicate global const.
 html,n=re.subn(r'<script\b[^>]*\bid="vat-v193-module"[^>]*></script>', '', html)
 assert n==1, "Expected duplicate legacy cartilla script"
