@@ -22,7 +22,7 @@
       <div class="card inset section"><h3>Línea de tiempo de aplicaciones</h3>${vatApplicationTimeline(patient,applications)}</div>`;
     if(!root.querySelector('.lc-cartilla,.vat-c-shell'))throw new Error('No se pudo cargar la cartilla nativa');
     // Only the existing visual record is reused. Remove operational actions and any inline handlers.
-    root.querySelectorAll('button, input, select, textarea, form, a, iframe, script, object, embed, .no-print').forEach(el=>el.remove());
+    root.querySelectorAll('button, input, select, textarea, form, a, iframe, script, object, embed, .no-print, .vat-integral-panel, .vat-history-panel details').forEach(el=>el.remove());
     root.querySelectorAll('*').forEach(el=>{for(const a of [...el.attributes])if(/^on/i.test(a.name)||['id','contenteditable','tabindex'].includes(a.name))el.removeAttribute(a.name);});
     return root;
   }
