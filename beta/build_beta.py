@@ -530,7 +530,7 @@ shutil.copyfile(Path("beta/poa-targets.js"),OUT/"beta-poa-targets.js")
 html=replace_once(html,"</body>",'<script src="beta-poa-targets.js?v=1"></script></body>')
 # Synthetic national-access preview, no cloud connection and no real patient data.
 shutil.copyfile(Path("beta/national-access-preview.js"),OUT/"beta-national-access-preview.js")
-html=replace_once(html,"</body>",'<script src="beta-national-access-preview.js?v=3"></script></body>')
+html=replace_once(html,"</body>",'<script src="beta-national-access-preview.js?v=4"></script></body>')
 # Avoid legacy script that was already failing during parse: duplicate global const.
 html,n=re.subn(r'<script\b[^>]*\bid="vat-v193-module"[^>]*></script>', '', html)
 assert n==1, "Expected duplicate legacy cartilla script"
