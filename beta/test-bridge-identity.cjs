@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');require('./rapid-capture.js');const {candidateReason:R,match}=global.VATRapid;
+const p={pat:'Prueba',mat:'Demo',name:'Juan',birth:'2024-01-01',sex:'Masculino',curp:'PUDJ240101HVZRMNA1'};
+assert.equal(R(p,{...p}),'curp');
+assert.equal(R(p,{...p,birth:'2024-01-02'}),'conflict');
+assert.equal(R(p,{...p,name:'Pedro'}),'conflict');
+assert.equal(R(p,{...p,curp:'PUDJ240101HVZRMNA2'}),'conflict');
+assert.equal(R(p,{...p,sex:'Femenino'}),'conflict');
+assert.equal(R(p,{...p,curp:''}),'demographic');
+assert.equal(R({...p,curp:'PUDJ240101HVZRMN??'},{...p,name:'Pedro',curp:'PUDJ240101HVZRMN??'}),'');
+assert.equal(R({name:'',birth:'2024-01-01'},{name:'',birth:'2024-01-01'}),'');
+assert.equal(match(p,[{...p},{...p,name:'Pedro'},{...p,curp:'',name:'Pedro'}]).length,2);
+console.log('PASS: 9 identity candidate checks; provisional CURP is not an identity key.');
