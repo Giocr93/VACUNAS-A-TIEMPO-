@@ -15,7 +15,7 @@ alter table public.patients enable row level security;
 alter table public.vaccinations enable row level security;
 alter table public.sync_records enable row level security;
 alter table public.unit_snapshots enable row level security;
-create policy vat_national_operating_unit_only on public.patients as restrictive for all to authenticated using (public.vat_national_operating_unit(unit_id)) with check (public.vat_national_operating_unit(unit_id));
+create policy vat_national_operating_unit_only on public.patients as restrictive for all to authenticated using (public.vat_national_operating_unit(unit_id) and coalesce(registered_unit_id,unit_id)=unit_id) with check (public.vat_national_operating_unit(unit_id) and coalesce(registered_unit_id,unit_id)=unit_id);
 create policy vat_national_operating_unit_only on public.vaccinations as restrictive for all to authenticated using (public.vat_national_operating_unit(unit_id)) with check (public.vat_national_operating_unit(unit_id));
 create policy vat_national_operating_unit_only on public.sync_records as restrictive for all to authenticated using (public.vat_national_operating_unit(unit_id)) with check (public.vat_national_operating_unit(unit_id));
 create policy vat_national_operating_unit_only on public.unit_snapshots as restrictive for all to authenticated using (public.vat_national_operating_unit(unit_id)) with check (public.vat_national_operating_unit(unit_id));

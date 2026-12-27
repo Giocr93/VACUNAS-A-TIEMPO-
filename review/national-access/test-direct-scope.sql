@@ -12,6 +12,7 @@ set role authenticated;
 do $$ begin
  if (select count(*) from public.patients)<>0 or (select count(*) from public.vaccinations)<>0 or (select count(*) from public.sync_records where unit_id='00000000-0000-0000-0000-000000000001')<>0 or (select count(*) from public.unit_snapshots)<>1 then raise exception 'Direct remote read bypass';end if;
  begin insert into public.vaccinations(id,patient_id,unit_id) values('99999999-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002');raise exception 'Direct cross-unit application bypass';exception when insufficient_privilege then null;end;
+ begin insert into public.patients(id,unit_id,registered_unit_id) values('99999999-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001');raise exception 'Direct origin spoof';exception when insufficient_privilege then null;end;
  if (select count(*) from public.sync_records where record_id='stock-b')<>1 then raise exception 'Local stock lost';end if;
  if (select sum(registered_patients) from public.vat_national_admin_units())<>1 then raise exception 'Aggregate broken';end if;
 end $$;
