@@ -134,3 +134,5 @@ reset role;
 \ir test-direct-scope.sql
 
 \ir test-sync-boundary.sql
+
+\ir test-purpose-routes.sql

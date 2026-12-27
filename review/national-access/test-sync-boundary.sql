@@ -14,13 +14,15 @@ update public.patients set clinical_data='{"id":"local-numeric","_syncId":"local
 update public.unit_snapshots set payload='{"data":{"patients":[],"vaccinations":[],"appointments":[]}}';
 \ir test-legacy-sync-fixture.sql
 \ir 009-sync-boundary-candidate.sql
+do $$ begin
+ if has_function_privilege('authenticated','vat_national.sync_push_records(jsonb)','execute') or has_function_privilege('authenticated','public.apply_sync_patient(uuid,text,jsonb,boolean,bigint,uuid)','execute') then raise exception 'Legacy helper exposed';end if;
+end $$;
 -- Local nurse A: existing local patient and application synchronize normally.
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 select set_config('request.jwt.claims','{"session_id":"20000000-0000-0000-0000-000000000001"}',false);
 set role authenticated;
 do $$ declare s record;
 begin
- if has_function_privilege('authenticated','vat_national.sync_push_records(jsonb)','execute') or has_function_privilege('authenticated','public.apply_sync_patient(uuid,text,jsonb,boolean,bigint,uuid)','execute') then raise exception 'Legacy helper exposed';end if;
  if has_table_privilege('authenticated','public.sync_records','insert') or has_table_privilege('authenticated','public.unit_snapshots','select') then raise exception 'Direct bypass privilege';end if;
  select * into s from public.sync_push_records('[{"op_id":"local-edit","entity":"patients","record_id":"local-test","base_version":0,"payload":{"id":"local-numeric","globalPatientId":"global-test","name":"Paciente local"}}]');
  if s.ok is distinct from true then raise exception 'Local patient update blocked: %',s.reason;end if;
