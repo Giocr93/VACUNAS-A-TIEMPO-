@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),M=require('./address-catalog.js'),d='00000000-0000-4000-8000-000000000002';
+const s=M.defaults(d);
+assert.equal(s.colonies.length,13);assert.deepEqual(M.defaults('u').colonies,[]);
+assert.deepEqual(M.defaults('u',{u:['Colonia A','Colonia a','Colonia B']}).colonies.map(x=>x.name),['Colonia A','Colonia B']);
+assert.deepEqual(M.defaults(d,{[d]:[]}).colonies,[]);
+assert(M.suggestions(s.colonies,'VC','colonies').includes('Venustiano Carranza'));
+assert(M.suggestions(s.colonies,'8 de','colonies').includes('Ocho de Marzo'));
+assert(M.suggestions(s.colonies,'UHM','colonies').includes('Unidad Habitacional Militar'));
+assert.equal(M.resolve('B Carranza',s.colonies),'B Carranza'); // seed suggestions not silent alias rewrites
+const x=M.upsert(s.colonies,'Venustiano Carranza','Venustiano Carranza',['V Carranza','B Carranza']);
+assert.equal(M.resolve('b carranza',x),'Venustiano Carranza');
+assert.equal(M.resolve('Lomas 4',x),'Lomas 4');
+assert.equal(M.resolve('Las Vegas 2',x),'Las Vegas 2');
+assert.throws(()=>M.upsert(x,'','Otra colonia',['V Carranza']));
+assert.throws(()=>M.upsert(x,'','Miguel Aleman',[]));
+assert.throws(()=>M.upsert(x,'','Las Vegas 2',['Las Vegas']));
+assert.throws(()=>M.upsert(x,'','Nueva',['Nueva']));
+assert.equal(M.resolve('Calle 28',[{name:'Avenida 28',aliases:[]}]),'Calle 28');
+const streets=M.mergeSelected([],[ 'Calle 28','calle 28','Avenida 28' ]);assert.equal(streets.length,2);
+assert.equal(M.mergeSelected([{name:'Avenida 28',aliases:['Av 28']}],['Av 28']).length,1);
+const b=(id,areaId,extra={})=>({id,areaId,street1:'Calle 28',street2:'Av 43',street3:'Calle 8',street4:'Av 41',...extra});
+const st={areas:[{id:'a',unitId:'u'},{id:'b',unitId:'other'},{id:'c',demoFixture:true}],blocks:[b('1','a'),b('2','b',{street1:'Calle ajena'}),b('3','a',{inegiAutoApplied:true,street1:'No validada'}),b('4','a',{inegiNeedsReview:true,street1:'Por revisar'}),b('5','c',{street1:'Ficticia'}),b('6','a',{street1:'Por validar'})]};
+assert.deepEqual(M.territorialStreets(st,'u'),['Calle 28','Av 43','Calle 8','Av 41']);assert.deepEqual(M.territorialStreets(st,''),[]);
+console.log('PASS: 20 controles de catálogos por unidad, alias, escritura libre, separación calle/avenida y calles confirmadas');

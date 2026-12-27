@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),M=require('./census-households.js'),C=require('./census-worklist.js');
+const u='unit',a={id:'a',unitId:u},b={id:'b',areaId:'a',totalHomes:3},foreign={id:'x',unitId:'other'},other={id:'ob',areaId:'x'};
+const patients=[{id:1,birth:'2016-12-22',unitId:u},{id:2,birth:'2025-12-23',unitId:u},{id:3,birth:'2000-01-01',unitId:u},{id:4,birth:'1950-01-01',unitId:u},{id:5,birth:'1990-01-01',unitId:'other'}];
+const h1={id:'h1',blockId:'b',consecutive:1,status:'1',reportedResidents:4,patientIds:[1,1,2,3,5],families:[{id:'f1',label:'A',patientIds:[1,3]},{id:'f2',label:'B',patientIds:[1,2,999]}]},h2={id:'h2',blockId:'b',consecutive:2,status:'0',placeholder:true,patientIds:[3]},h3={id:'h3',blockId:'b',consecutive:3,status:'1',patientIds:[4]},h4={id:'h4',blockId:'ob',consecutive:1,patientIds:[5]};
+const on='2026-12-22',s={areas:[a,foreign],blocks:[b,other],homes:[h1,h2,h3,h4],visits:[{homeId:'h1',kind:'field_visit',date:on,outcome:'absent'},{homeId:'h2',date:on,activity:'Paciente vinculado'}]};
+const m=M.context(s,patients,u,C),ev=p=>({items:[{}],counts:{due:p.id===1?1:0,complete:1,special:0,outOfTime:0}});
+assert.equal(M.age(patients[0],on),10);assert.equal(M.age(patients[1],on),0);assert.equal(M.age({birth:'2026-02-30'},on),null);assert.equal(M.age({birth:'2026-12-23'},on),null);
+assert.equal(m.byHome.size,3);assert.throws(()=>M.context(s,patients,'',C));
+const r=M.homeSummary(s,m,h1,on,ev);assert.equal(r.linked,2);assert.deepEqual(r.bad,['3','5']);assert.equal(r.remaining,2);assert.equal(r.health.pending,1);assert.equal(r.health.noPending,1);assert.equal(r.demography.ten19,1);assert.equal(r.demography.under1,1);
+assert.deepEqual(r.groups.families.map(f=>f.patientIds),[['1'],['2']]);assert.equal(r.visits.length,1);
+const totals=M.blockSummary(s,m,'b',on,ev);assert.equal(totals.linked,3);assert.equal(totals.visited,1);assert.equal(totals.locations,3);assert.equal(totals.reportedKnown,1);assert.equal(totals.remaining,2);
+assert.deepEqual(M.changeFamily(h1,['1','2'],'1','f2').map(f=>f.patientIds),[[],['2','1']]);assert.throws(()=>M.changeFamily(h1,['1','2'],'3','f2'));assert.throws(()=>M.makeFamily(h1,['1'],'A'));assert.equal(M.makeFamily(h1,['1','2'],'Familia 3').length,3);
+const req={consecutive:4,status:'1',reportedResidents:0};assert.equal(M.property(s,m,'b','',req,on).h.reportedResidents,0);assert.equal(M.property(s,m,'b','',{...req,reportedResidents:''},on).h.reportedResidents,null);
+for(const x of [{consecutive:2},{consecutive:2.5},{reportedResidents:-1},{reportedResidents:4,status:'9'}])assert.throws(()=>M.property(s,m,'b','',{...req,...x},on));assert.throws(()=>M.property(s,m,'b','h1',{...req,consecutive:1,status:'3'},on));assert.throws(()=>M.property(s,m,'b','h1',{...req,consecutive:1,reportedResidents:1},on));
+const v=M.visitRecord(h1,{date:on,activity:'Visita domiciliaria',outcome:'absent'},on,{id:'me'});assert.equal(v.kind,'field_visit');assert.equal(v.recordedById,'me');assert.throws(()=>M.visitRecord(h1,{date:'2026-12-23',activity:'Visita domiciliaria',outcome:'absent'},on,{}));assert.equal(M.clinical(patients[0],()=>({items:[{}],counts:{due:0}})),'unknown');
+console.log('PASS: vínculos únicos, familias, edad exacta, conteos informados, datos de vivienda, visitas y unidad');

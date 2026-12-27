@@ -1,0 +1,6 @@
+# Conciliación de formatos BETA
+- Se emplean las plantillas existentes 1A/1B/1C y 06-P (ambas caras), y Anexo H.
+- Clasificación por edad a la fecha de aplicación, antígeno, dosis y grupo de reporte explícito. Los antecedentes, eliminados, duplicados y registros pendientes de confirmar se excluyen de las aplicaciones del día. Se conserva la conciliación por registro y las alertas de datos incompletos.
+- La plantilla disponible tiene límites: RV5 carece de celdas propias en 06-P, la tercera dosis de Hepatitis B de determinados grupos no tiene celda específica y los encabezados VPH de 1A corresponden a niñas. No se inventan equivalencias ni se alteran encabezados oficiales. Confirmar versión institucional antes de uso oficial.
+- Anexo H cuenta aplicaciones y frascos por separado; sin identificación del frasco o presentación monodosis explícita, indica revisión. No presupone temperatura, calibración ni existencias.
+- Pruebas: node beta/test-rda-rules.cjs y node beta/test-rda.cjs. Se verifica generación XLSX, clasificación, totales, paginación y exclusiones. Pendiente revisión visual e impresión de las plantillas, conciliación con un periodo real autorizado y aprobación institucional. No se usa información de pacientes reales en estas pruebas.

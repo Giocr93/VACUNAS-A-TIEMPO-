@@ -1,0 +1,25 @@
+const assert=require("node:assert/strict"),path=require("node:path"),{pathToFileURL}=require("node:url"),{chromium}=require("playwright");
+(async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:["--no-sandbox"]});try{
+ const page=await browser.newPage({viewport:{width:390,height:844}});let errors=[],requests=[];page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>{if(/^https?:/.test(r.url()))requests.push(r.url())});
+ await page.goto(pathToFileURL(path.join(__dirname,"bridge-preview.html")).href);await page.getByRole("heading",{name:"Vincular cartilla"}).waitFor();
+ await page.getByLabel("Unidad de salud").selectOption({label:"Unidad ficticia BETA"});
+ assert.equal(await page.getByRole("button",{name:"Enviar solicitud"}).isDisabled(),true);
+ await page.getByLabel(/Autorizo la verificación/).check();await page.getByLabel(/Autorizo recibir/).check();await page.getByRole("button",{name:"Enviar solicitud"}).click();
+ await page.getByText("Pendiente de revisión",{exact:true}).waitFor();await page.getByRole("button",{name:"VAT Profesional",exact:true}).click();
+ await page.getByText("Paciente DEMO Uno · 2020-01-01",{exact:true}).click();
+ await page.getByLabel(/Expediente existente/).selectOption({label:"Paciente DEMO Similar · 2020-01-01 · Masculino"});
+ await page.getByLabel("Tipo de verificación").selectOption("guardian_verified_in_person");
+ assert.equal(await page.getByRole("button",{name:"Aprobar vinculación"}).isDisabled(),true);await page.getByLabel(/Verifiqué personalmente/).check();
+ await page.getByRole("button",{name:"Aprobar vinculación"}).click();await page.getByText("Identidad requiere conciliación",{exact:true}).waitFor();
+ await page.getByLabel(/Expediente existente/).selectOption({label:"Paciente DEMO Uno · 2020-01-01 · Masculino"});
+ await page.getByRole("button",{name:"Aprobar vinculación"}).click();await page.getByText("Vinculación aprobada.",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"VAT Familias",exact:true}).click();await page.getByText("Vinculada",{exact:true}).waitFor();
+ await page.getByText("Consultar aplicaciones profesionales",{exact:true}).click();await page.getByText("Vacuna DEMO · 1",{exact:true}).waitFor();
+ await page.getByText("Consultar aplicaciones profesionales",{exact:true}).click();await page.waitForFunction(()=>!document.querySelector("#family details .record"));
+ page.once("dialog",d=>d.accept());await page.getByRole("button",{name:"Revocar vinculación"}).click();await page.getByText("Autorización revocada",{exact:true}).waitFor();
+ assert.equal(await page.getByText("Consultar aplicaciones profesionales",{exact:true}).count(),0);
+ await page.getByRole("button",{name:"Llaves de acceso Plus",exact:true}).click();await page.getByText(/todavía no está habilitada/).waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
+ console.log("PASS: Chromium móvil: solicitud, revisión, identidad incorrecta, aprobación, historial desplegable, revocación, passkeys no simuladas, sin red externa");
+ }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
