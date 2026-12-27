@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const {cartillaEvidence}=require('./client.js');
+const dir=path.join(process.argv[2],'js/modules'),root={};const ctx=vm.createContext({window:root});
+for(const file of ['module-108-vat-historical-clinical.js','module-109-vat-lifetime-clinical.js'])vm.runInContext(fs.readFileSync(path.join(dir,file),'utf8'),ctx);
+const birth='2016-01-01',id='30000000-0000-0000-0000-000000000001',on='2026-12-26';
+const stage=[{key:'child',label:'Niñez',start:birth,end:'2026-01-01',active:false},{key:'adolescent',label:'Adolescencia',start:'2026-01-01',end:'2036-01-01',active:true}];
+const row=(id,vaccine_code,dose_code,application_date,warning)=>({id,vaccine_code,dose_code,application_date,warning});
+const r=cartillaEvidence({patient:{id,birth_date:birth},vaccinations:[row('a','BCG','Única',birth),row('b','Td','Primera','2026-03-01'),row('c','VPH','1','2026-04-01','Conflicto de datos')]},on,{stages:()=>stage},root.VATBetaLifetimeClinical);
+assert.equal(r.excluded,1);assert.equal(r.stages.length,2);assert.equal(r.stages[0].groups[0].label,'BCG');assert.equal(r.stages[1].groups[0].label,'Td');assert(!JSON.stringify(r).includes('VPH'));
+const mock={data:{patients:[{id:1},{id:2,_globalReference:true}]},patientRecord:id=>id};const mctx=vm.createContext({window:mock,alert:()=>{}});
+for(const file of ['module-86-vat-v238-global-patients.js','module-89-vat-v2332-global-clinical-record.js','module-97-vat-v2344-global-clinical-hydration.js'])vm.runInContext(fs.readFileSync(path.join(dir,file),'utf8'),mctx);
+assert.equal(mock.VATGlobalPatients238.getRows().length,1);assert.equal(mock.patientRecord(1),1);assert.equal(mock.patientRecord(2),undefined);assert.throws(()=>mock.VATGlobalClinical2332.openById('other'));
+console.log('PASS: evidence engine stages, excluded conflict, old patient access fenced');
