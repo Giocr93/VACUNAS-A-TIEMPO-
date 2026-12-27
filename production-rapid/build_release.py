@@ -32,6 +32,10 @@ from patch_formats import patch as patch_formats,MODULES as FORMAT_MODULES,CHANG
 patch_formats(out)
 from patch_census import patch as patch_census,MODULES as CENSUS_MODULES,CHANGED as CENSUS_CHANGED
 patch_census(out)
+import sys
+sys.path.insert(0,str(root.parent/'review/national-access'))
+from patch_legacy import patch as patch_legacy,CHANGED as LEGACY_CHANGED
+patch_legacy(out)
 NATIONAL='module-118-vat-national-access.js'
 shutil.copyfile(root.parent/'review/national-access/client.js',out/'js/modules'/NATIONAL)
 FAMILY_MATCH='module-106-family-registration.js'
@@ -48,10 +52,10 @@ s=once(s,'</body></html>',''.join('<script src="js/modules/'+m+'?v=2.3.4.40"></s
 s,n=re.subn(r'<script src="js/modules/module-106-family-registration\.js\?v=2\.3\.4\.(?:27|28|29|30|31|32|33|34|35|37)"></script>','',s)
 assert n==10, 'Unexpected family script anchors'
 s=once(s,'</body></html>','<script src="js/modules/'+FAMILY_MATCH+'?v=2.3.4.40"></script></body></html>')
-for module in (*MODULES,*FORMAT_CHANGED,*CENSUS_CHANGED,NAV_MODULE):s=once(s,module+'?v=2.3.4.22',module+'?v=2.3.4.40')
+for module in (*MODULES,*FORMAT_CHANGED,*CENSUS_CHANGED,*LEGACY_CHANGED,NAV_MODULE):s=once(s,module+'?v=2.3.4.22',module+'?v=2.3.4.40')
 s=once(s,'module-57-vat-v193151-curp-provisional.js?v=2.3.4.22','module-57-vat-v193151-curp-provisional.js?v=2.3.4.40');s=once(s,'module-100-vat-v2349-core-recovery.js?v=2.3.4.22','module-100-vat-v2349-core-recovery.js?v=2.3.4.40');s=once(s,'</body></html>','<script src="js/modules/module-107-vat-rapid-production.js?v=2.3.4.40"></script></body></html>');s=s.replace("window.VAT_BUILD_MANIFEST_VERSION='2.3.4.22'","window.VAT_BUILD_MANIFEST_VERSION='2.3.4.40'").replace("window.VAT_RELEASE_VERSION='2.3.4.22'","window.VAT_RELEASE_VERSION='2.3.4.40'").replace("window.VAT_APP_VERSION='2.3.4.22'","window.VAT_APP_VERSION='2.3.4.40'");s=once(s,"const VERSION='2.3.4.22';","const VERSION='2.3.4.40';");s=once(s,"const BUILD='2.3.4.22';","const BUILD='2.3.4.40';");s=once(s,"service-worker.js?v=2.3.4.22","service-worker.js?v=2.3.4.40");p.write_text(s)
 # Both historic entry URLs must load the same release, including the PWA cache alias.
 for alias in ('Vacunas_a_Tiempo.html','vacunas_a_tiempo.html'):(out/alias).write_text(s)
-p=out/'service-worker.js';s=p.read_text();s=once(s,"const CACHE_NAME='vat-v2.3.4.37';","const CACHE_NAME='vat-v2.3.4.40';");s=once(s,'  "./index.html",','  "./index.html",\n  "./js/modules/module-57-vat-v193151-curp-provisional.js?v=2.3.4.40",\n  "./js/modules/module-107-vat-rapid-production.js?v=2.3.4.40",\n  "./js/modules/module-100-vat-v2349-core-recovery.js?v=2.3.4.40",');s=once(s,'  "./index.html",','  "./index.html",\n'+''.join('  "./js/modules/'+m+'?v=2.3.4.40",\n' for m in (*MODULES,*HISTORY_MODULES,*FORMAT_MODULES,*FORMAT_CHANGED,*CENSUS_MODULES,*CENSUS_CHANGED,NAV_MODULE,NATIONAL,FAMILY_MATCH)));p.write_text(s)
+p=out/'service-worker.js';s=p.read_text();s=once(s,"const CACHE_NAME='vat-v2.3.4.37';","const CACHE_NAME='vat-v2.3.4.40';");s=once(s,'  "./index.html",','  "./index.html",\n  "./js/modules/module-57-vat-v193151-curp-provisional.js?v=2.3.4.40",\n  "./js/modules/module-107-vat-rapid-production.js?v=2.3.4.40",\n  "./js/modules/module-100-vat-v2349-core-recovery.js?v=2.3.4.40",');s=once(s,'  "./index.html",','  "./index.html",\n'+''.join('  "./js/modules/'+m+'?v=2.3.4.40",\n' for m in (*MODULES,*HISTORY_MODULES,*FORMAT_MODULES,*FORMAT_CHANGED,*CENSUS_MODULES,*CENSUS_CHANGED,NAV_MODULE,NATIONAL,FAMILY_MATCH,*LEGACY_CHANGED)));p.write_text(s)
 p=out/'version.json';v=json.loads(p.read_text());v.update(version='2.3.4.40',build='2.3.4.40',notes='Captura rápida nativa, CURP provisional separada, colonias configurables por unidad y registro habitual de vacunación y controles técnicos de lotes y frascos, historial y evaluación documental por etapa.');p.write_text(json.dumps(v,ensure_ascii=False,indent=2)+'\n')
 print('VAT release 2.3.4.40 ready')

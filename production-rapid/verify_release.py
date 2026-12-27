@@ -18,6 +18,14 @@ from patch_census import MODULES as CENSUS_MODULES,CHANGED as CENSUS_CHANGED
 added.update('js/modules/'+m for m in CENSUS_MODULES)
 changed.update('js/modules/'+m for m in CENSUS_CHANGED)
 changed.add('js/modules/module-106-family-registration.js')
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'review/national-access'))
+from patch_legacy import CHANGED as LEGACY_CHANGED
+changed.update('js/modules/'+m for m in LEGACY_CHANGED)
+changed.add('js/modules/module-01.js')
+for m in LEGACY_CHANGED:
+    v=(out/'js/modules'/m).read_text()
+    assert not any(old in v for old in ('vat_superadmin_global_patients','vat_get_global_patient_record','vat_update_global_patient_record','localStorage.setItem'))
+
 actual={p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()}
 assert actual==set(manifest)|added, (actual-set(manifest)-added,set(manifest)-actual)
 for p,h in manifest.items():
@@ -29,7 +37,7 @@ for alias in ('Vacunas_a_Tiempo.html','vacunas_a_tiempo.html'):
 assert html.count('module-57-vat-v193151-curp-provisional.js?v=2.3.4.40')==1
 assert "classList.contains('vat-rapid-new'))return ''" in (out/'js/modules/module-57-vat-v193151-curp-provisional.js').read_text()
 assert html.count('module-107-vat-rapid-production.js?v=2.3.4.40')==1
-for m in (*HISTORY_MODULES,*FORMAT_MODULES,*FORMAT_CHANGED,*CENSUS_MODULES,*CENSUS_CHANGED,"module-118-vat-national-access.js","module-106-family-registration.js"):
+for m in (*HISTORY_MODULES,*FORMAT_MODULES,*FORMAT_CHANGED,*CENSUS_MODULES,*CENSUS_CHANGED,*LEGACY_CHANGED,"module-118-vat-national-access.js","module-106-family-registration.js"):
     assert html.count(m+"?v=2.3.4.40")==1
     assert m+"?v=2.3.4.40" in (out/"service-worker.js").read_text()
 assert html.count('module-85-vat-v232-flow-audit-fixes.js?v=2.3.4.40')==1

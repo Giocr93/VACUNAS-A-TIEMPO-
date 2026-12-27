@@ -24,6 +24,19 @@ function reconcileHistory(structured,synced=[]){
  }
  return rows.sort((a,b)=>String(b.application_date||'').localeCompare(String(a.application_date||'')));
 }
+// Reuse the existing evidence-only engine without injecting a patient into native data.
+function cartillaEvidence(record,on,history,engine){
+ if(!history?.stages||!engine?.evaluate)return null;
+ const patient={birth:record.patient.birth_date,id:record.patient.id};
+ const stages=history.stages(patient.birth,on);
+ if(!stages.length)return null;
+ const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d))&&Number.isFinite(Date.parse(d))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
+ const rows=record.vaccinations.filter(v=>!v.warning&&v.vaccine_code&&v.dose_code&&validDate(v.application_date)&&v.application_date>=patient.birth&&v.application_date<=on);
+ const evidence=engine.evaluate(patient,rows.map(v=>({id:v.id,vaccine:v.vaccine_code,dose:v.dose_code,date:v.application_date,lot:v.lot_number})),on,stages);
+ if(!evidence)return null;
+ // Show positive documentary dates only. No complete badge, risk advice or prescription.
+ return {excluded:record.vaccinations.length-rows.length,stages:(evidence.stageReports||[]).map(s=>({label:s.label,active:s.active,groups:(s.groups||[]).filter(g=>g.dates?.length).map(g=>({label:g.label,dates:g.dates}))}))};
+}
 function createClient({rpc,context,clock=()=>Date.now()}){
  let generation=0,active=null;
  function close(){generation++;active=null}
@@ -56,7 +69,7 @@ function createClient({rpc,context,clock=()=>Date.now()}){
  }
  return {find,read,check,consent,close,active:()=>!!current()};
 }
-if(typeof module==='object'&&module.exports){module.exports={createClient,identity,reconcileHistory};return}
+if(typeof module==='object'&&module.exports){module.exports={createClient,identity,reconcileHistory,cartillaEvidence};return}
 if(!root.document)return;
 const doc=root.document;
 function context(){
@@ -92,6 +105,15 @@ function open(){
  async function work(fn){if(busy||!valid())return;busy=true;search.disabled=grant.disabled=revoke.disabled=true;result.replaceChildren();status.textContent='Verificando autorización…';try{await fn()}catch(e){if(valid())reset(e.message||'No disponible.')}finally{if(panel===p){busy=false;search.disabled=grant.disabled=revoke.disabled=false}}}
  function display(record){
   const pt=record.patient;result.replaceChildren(el('h3',[pt.first_name,pt.paternal_surname,pt.maternal_surname].filter(Boolean).join(' ')),el('p','Nacimiento: '+(pt.birth_date||'No informado')+' · Sexo: '+(pt.sex||'No informado')),el('p','Unidad de origen: '+(pt.origin_unit_name||'No informada')),el('p','Historial documental preliminar. No acredita un esquema completo ni habilita vacunación interunidad.'));
+  try{
+   const d=new Date(),on=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+   const card=cartillaEvidence(record,on,root.VATBetaHistory,root.VATBetaLifetimeClinical);
+   if(card){
+    const box=el('details');box.open=true;box.append(el('summary','Cartillas por etapa · evidencia documental'),el('p','Fechas reconocidas por el motor de antecedentes. No acredita esquema completo ni recomienda aplicaciones sin revisión profesional.'));
+    if(card.excluded)box.append(el('p',card.excluded+' registro(s) excluidos de la evaluación por conflicto, duplicidad o dato incompleto. Se conservan en el historial.'));
+    for(const stage of card.stages){const part=el('details');part.open=stage.active;part.style.cssText='border:1px solid #cbd5e1;border-radius:10px;margin:8px 0;padding:10px';part.append(el('summary',stage.label+(stage.active?' · etapa actual':' · antecedente')));if(!stage.groups.length)part.append(el('p','Sin fechas reconocidas; confirmar cartilla original.'));for(const g of stage.groups){part.append(el('strong',g.label),el('p',g.dates.join(' · ')))}box.append(part)}result.append(box);
+   }
+  }catch(_){result.append(el('p','No fue posible organizar la evidencia por etapa. Consulta el historial documental.'))}
   const groups=new Map();for(const v of record.vaccinations){const k=v.vaccine_code||'Biológico no identificado';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(v)}
   const history=el('details');history.open=true;history.append(el('summary','Historial de vacunación por biológico ('+record.vaccinations.length+' registros)'));
   if(!groups.size)history.append(el('p','Sin registros identificados. No significa que el paciente no esté vacunado.'));

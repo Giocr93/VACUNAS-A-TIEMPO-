@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),{createClient,identity,reconcileHistory}=require('./client.js');
+const assert=require('node:assert/strict'),{createClient,identity,reconcileHistory,cartillaEvidence}=require('./client.js');
 const id='30000000-0000-0000-0000-000000000001',enc='40000000-0000-0000-0000-000000000001',curp='TEST200101HXXABC00',birth='2001-01-01';
 let actor='a|unit',granted=false,now=0,calls=[],gate=null;
 const rpc=async(name,args)=>{calls.push([name,args]);switch(name){
@@ -16,6 +16,8 @@ assert.equal(reconcileHistory([sample],[{...sample,id:'row2'}]).length,2);
 assert.equal(reconcileHistory([sample],[{...sample,id:'row2'}])[0].warning,'Posible duplicado');
 assert.equal(reconcileHistory([sample],[{...sample,lot_number:'OTHER'}])[0].warning,'Conflicto de datos');
 assert.equal(reconcileHistory([sample],[{...sample,unit_id:'unit2'}]).length,2);
+const projected=cartillaEvidence({patient:{id,birth_date:birth},vaccinations:[sample,{...sample,warning:'Posible duplicado'},{...sample,application_date:'1900-01-01'}]},'2026-12-26',{stages:()=>[{key:'child'}]},{evaluate:(p,rows)=>{assert.equal(rows.length,1);assert.equal(p.id,id);assert(!('phone' in p));return {stageReports:[{label:'Niñez',groups:[{label:'TEST',dates:[birth]},{label:'OTHER',dates:[]}]}],coverage:{complete:true}}}});
+assert.equal(projected.excluded,2);assert.equal(projected.stages[0].groups.length,1);assert(!('coverage' in projected));
 assert.throws(()=>identity('invalid',birth));assert.throws(()=>identity(curp,'2026-02-31'));
 await assert.rejects(c.find(curp,birth,false));assert.equal(calls.length,0);
 assert.equal(await c.find(curp,birth,true),false);assert.equal(c.active(),false);await assert.rejects(c.read());

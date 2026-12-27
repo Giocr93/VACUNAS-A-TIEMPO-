@@ -114,3 +114,19 @@ end $$;
 reset role;
 do $$ begin if (select count(*) from vat_national.corrections)<>1 or (select count(*) from vat_national.events where action='clinical_view')<>1 then raise exception 'Audit missing';end if;end $$;
 select 'VAT national: synthetic checks passed';
+
+\ir test-vial.sql
+
+\ir 007-admin-overview-candidate.sql
+set role authenticated;
+do $$ begin
+ begin perform public.vat_national_admin_units();raise exception 'Nurse admin bypass';exception when insufficient_privilege then null;end;
+end $$;
+reset role;
+update public.profiles set role='administrador' where id='10000000-0000-0000-0000-000000000002';
+set role authenticated;
+do $$ begin
+ if (select sum(registered_patients) from public.vat_national_admin_units())<>1 then raise exception 'Wrong aggregate';end if;
+ if has_function_privilege('anon','public.vat_national_admin_units()','execute') then raise exception 'Public overview';end if;
+end $$;
+reset role;

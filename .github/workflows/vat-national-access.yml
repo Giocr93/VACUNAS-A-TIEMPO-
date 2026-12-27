@@ -37,3 +37,4 @@ jobs:
           python3 production-rapid/build_release.py release-dist
           python3 production-rapid/verify_release.py release-dist
           node --check release-dist/js/modules/module-118-vat-national-access.js
+          node review/national-access/test-cartilla.cjs release-dist
