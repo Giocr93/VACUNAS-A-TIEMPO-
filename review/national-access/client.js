@@ -90,12 +90,26 @@ function createClient({rpc,context,clock=()=>Date.now()}){
   }catch(e){if(gen===generation)close();throw e}
  }
  async function check(){const a=current();if(!a)return false;const gen=generation;try{if(await call('vat_national_check',{p_encounter:a.id},a.scope,gen)!==true)throw Error('Autorización no vigente.');return !!current()}catch(_){if(gen===generation)close();return false}}
+ async function captureOrders(){
+  const a=current();if(!a)throw Error('Consulta cerrada.');
+  const gen=generation;
+  const r=await call('vat_national_capture_orders',{p_encounter:a.id},a.scope,gen);
+  if(!current()||r?.enabled!==true||!Array.isArray(r.orders))return {enabled:false,orders:[]};
+  return {enabled:true,orders:r.orders.filter(o=>UUID.test(o?.id||'')&&['vaccine','dose','route','site','product','lot'].every(k=>typeof o[k]==='string'&&o[k].length>0))};
+ }
+ async function commitOrder(order,applied){
+  const a=current();if(!a||!UUID.test(order||'')||applied!==true)throw Error('Confirma la aplicación y la orden vigente.');
+  const gen=generation;
+  const saved=await call('vat_national_commit_order',{p_encounter:a.id,p_order:order,p_applied:true},a.scope,gen);
+  if(saved!==order)throw Error('No se confirmó el registro. No repitas la aplicación; consulta el mismo folio.');
+  return saved;
+ }
  async function consent(curp,birth,granted,evidence,representative,checked){
   if(checked!==true||typeof granted!=='boolean'||!['titular','representante_legal'].includes(representative)||!/^[A-Za-z0-9_-]{12,100}$/.test(evidence||''))throw Error('Verifica la identidad, representación y referencia de evidencia.');
   close();const key=scope(),gen=generation;
   return await call('vat_national_consent_by_identity',{...identity(curp,birth),p_granted:granted,p_notice:'vat-national-draft-1',p_evidence:evidence,p_representative:representative},key,gen);
  }
- return {find,read,check,consent,authorizeOnsite,revokeOnsite,close,active:()=>!!current()};
+ return {find,read,check,consent,authorizeOnsite,revokeOnsite,captureOrders,commitOrder,close,active:()=>!!current()};
 }
 if(typeof module==='object'&&module.exports){module.exports={createClient,identity,reconcileHistory,cartillaEvidence,validSignature,ONSITE_NOTICE,ONSITE_VERSION};return}
 if(!root.document)return;
@@ -170,7 +184,7 @@ function open(){
  function valid(){return panel===p&&scope===context()}
  async function work(fn,preserve=false){if(busy||!valid())return;busy=true;const controls=[search,grant,revoke,authorize,retract,print,erase,curp,birth,checked,signer,onsiteRep,mode,ack,paperChecked,evidence,representative];for(const c of controls)c.disabled=true;pad.canvas.style.pointerEvents='none';result.replaceChildren();status.textContent='Verificando autorización…';try{await fn()}catch(e){if(valid()){if(preserve)status.textContent=e.message||'No disponible.';else reset(e.message||'No disponible.')}}finally{if(panel===p){busy=false;for(const c of controls)c.disabled=false;pad.canvas.style.pointerEvents=''}}}
  function display(record){
-  const pt=record.patient;result.replaceChildren(el('h3',[pt.first_name,pt.paternal_surname,pt.maternal_surname].filter(Boolean).join(' ')),el('p','Nacimiento: '+(pt.birth_date||'No informado')+' · Sexo: '+(pt.sex||'No informado')),el('p','Unidad de origen: '+(pt.origin_unit_name||'No informada')),el('p','Historial documental preliminar. No acredita un esquema completo ni habilita vacunación interunidad.'));
+  const pt=record.patient;result.replaceChildren(el('h3',[pt.first_name,pt.paternal_surname,pt.maternal_surname].filter(Boolean).join(' ')),el('p','Nacimiento: '+(pt.birth_date||'No informado')+' · Sexo: '+(pt.sex||'No informado')),el('p','Unidad de origen: '+(pt.origin_unit_name||'No informada')),el('p','Historial documental preliminar. No acredita un esquema completo.'));
   try{
    const d=new Date(),on=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
    const card=cartillaEvidence(record,on,root.VATBetaHistory,root.VATBetaLifetimeClinical);
@@ -189,7 +203,33 @@ function open(){
    history.append(group);
   }
   result.append(history);
-
+  // Never fall back to native local capture or invent an order when the service is unavailable.
+  const block=el('details');block.append(el('summary','Registrar vacuna en esta unidad'),el('p','Solo órdenes clínicas ya revisadas y con consentimiento del procedimiento. El registro usa el lote y el frasco de esta unidad; no crea otra ficha.'));
+  const msg=el('p'),list=el('div'),load=el('button','Consultar órdenes autorizadas');load.type='button';load.className='btn secondary';
+  block.append(load,msg,list);result.append(block);
+  let loading=false;
+  const inView=()=>valid()&&client.active()&&block.isConnected;
+  load.onclick=async()=>{
+   if(loading||!inView())return;loading=true;load.disabled=true;list.replaceChildren();msg.textContent='Consultando…';
+   try{
+    const data=await client.captureOrders();if(!inView())return;
+    msg.textContent=!data.enabled?'Captura interunidad aún no habilitada.':data.orders.length?'Selecciona únicamente la aplicación que ya realizaste.':'No hay órdenes autorizadas vigentes.';
+    for(const o of data.orders){
+     const item=el('div');item.style.cssText='border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin:8px 0';
+     item.append(el('strong',o.vaccine+' · '+o.dose),el('p',o.route+' · '+o.site+' · '+o.product),el('p','Lote: '+o.lot+' · Folio: '+o.id));
+     const confirm=el('input');confirm.type='checkbox';const lab=el('label');lab.append(confirm,doc.createTextNode(' Confirmo que ya realicé esta aplicación según la orden clínica. No es una indicación para vacunar.'));
+     const save=el('button','Registrar aplicación y descontar inventario');save.type='button';save.className='btn primary';save.disabled=true;confirm.onchange=()=>{save.disabled=!confirm.checked};
+     save.onclick=async()=>{
+      if(loading||!inView()||!confirm.checked)return;loading=true;load.disabled=true;for(const b of list.querySelectorAll('button,input'))b.disabled=true;
+      msg.textContent='Registrando aplicación…';
+      try{await client.commitOrder(o.id,true);if(!inView())return;const next=await client.read();if(inView()){display(next);status.textContent='Aplicación registrada. Folio '+o.id+'; inventario actualizado.'}}
+      catch(_){if(inView()){msg.textContent='No se confirmó la operación. No repitas la aplicación. Puedes reintentar el mismo folio o verificar el historial.';save.disabled=false;confirm.disabled=false}}
+      finally{loading=false;if(inView())load.disabled=false}
+     };
+     item.append(lab,save);list.append(item);
+    }
+   }catch(_){if(inView())msg.textContent='Captura no disponible. No registres por una vía alternativa.'}finally{loading=false;if(inView())load.disabled=false}
+  };
  }
  form.onsubmit=e=>{e.preventDefault();work(async()=>{if(!await client.find(curp.value,birth.value,checked.checked)){if(valid()){status.textContent='No hay consulta autorizada disponible. Puedes solicitar consentimiento presencial sin cuenta de Familias.';onsite.open=true;retract.hidden=true;}return}const data=await client.read();if(valid()){resetOnsite();display(data);status.textContent='Consulta autorizada temporalmente.';curp.value='';birth.value='';checked.checked=false}})};
  authorize.onclick=()=>work(async()=>{

@@ -33,6 +33,7 @@ jobs:
           node --check review/national-access/client.js
           node review/national-access/test-client.cjs
           node review/national-access/test-onsite-client.cjs
+          node review/national-access/test-capture-client.cjs
           python3 production-rapid/fetch_snapshot.py verified-base
           cp -a verified-base release-dist
           python3 production-rapid/build_release.py release-dist

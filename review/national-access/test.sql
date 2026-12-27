@@ -138,3 +138,5 @@ reset role;
 \ir test-purpose-routes.sql
 
 \ir test-onsite.sql
+
+\ir test-capture-orders.sql
