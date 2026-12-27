@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),{createClient,identity}=require('./client.js');
+const assert=require('node:assert/strict'),{createClient,identity,reconcileHistory}=require('./client.js');
 const id='30000000-0000-0000-0000-000000000001',enc='40000000-0000-0000-0000-000000000001',curp='TEST200101HXXABC00',birth='2001-01-01';
 let actor='a|unit',granted=false,now=0,calls=[],gate=null;
 const rpc=async(name,args)=>{calls.push([name,args]);switch(name){
@@ -9,6 +9,13 @@ case 'vat_national_consent_by_identity':granted=args.p_granted;return granted;
 default:throw Error('unexpected');}};
 const c=createClient({rpc,context:()=>actor,clock:()=>now});
 (async()=>{
+const sample={id:'row1',unit_id:'unit1',vaccine_code:'TEST',dose_code:'1',application_date:birth,lot_number:'LOT'};
+assert.equal(reconcileHistory([sample],[sample]).length,1);
+assert.equal(reconcileHistory([sample],[sample])[0].source,'Ambas fuentes');
+assert.equal(reconcileHistory([sample],[{...sample,id:'row2'}]).length,2);
+assert.equal(reconcileHistory([sample],[{...sample,id:'row2'}])[0].warning,'Posible duplicado');
+assert.equal(reconcileHistory([sample],[{...sample,lot_number:'OTHER'}])[0].warning,'Conflicto de datos');
+assert.equal(reconcileHistory([sample],[{...sample,unit_id:'unit2'}]).length,2);
 assert.throws(()=>identity('invalid',birth));assert.throws(()=>identity(curp,'2026-02-31'));
 await assert.rejects(c.find(curp,birth,false));assert.equal(calls.length,0);
 assert.equal(await c.find(curp,birth,true),false);assert.equal(c.active(),false);await assert.rejects(c.read());

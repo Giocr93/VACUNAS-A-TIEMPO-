@@ -3,6 +3,27 @@
 'use strict';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const identity=(curp,birth)=>{const c=String(curp||'').trim().toUpperCase(),b=String(birth||'');if(!/^[A-Z0-9]{18}$/.test(c)||!/^\d{4}-\d{2}-\d{2}$/.test(b)||Number.isNaN(Date.parse(b))||new Date(b+'T00:00:00Z').toISOString().slice(0,10)!==b)throw Error('Ingresa CURP completa y fecha de nacimiento válida.');return {p_curp:c,p_birth:b}};
+// Only identical explicit IDs in the same unit can be joined; ambiguous rows remain visible.
+function reconcileHistory(structured,synced=[]){
+ const rows=[],byID=new Map(),bySignature=new Map();
+ const signature=v=>JSON.stringify([v.unit_id,v.vaccine_code,v.dose_code,v.application_date,v.lot_number]);
+ for(const [source,records] of [['Registro estructurado',structured],['Registro sincronizado',synced]]){
+  for(const v of records){
+   const row={id:v.id,unit_id:v.unit_id,unit_name:v.unit_name,vaccine_code:v.vaccine_code,dose_code:v.dose_code,application_date:v.application_date,lot_number:v.lot_number,source};
+   const key=row.unit_id&&row.id?JSON.stringify([row.unit_id,row.id]):null;
+   const existing=key&&byID.get(key),sig=signature(row);
+   if(existing&&signature(existing)===sig){existing.source='Ambas fuentes';continue}
+   if(existing){existing.warning='Conflicto de datos';row.warning='Conflicto de datos'}
+   const comparable=row.unit_id&&row.vaccine_code&&row.dose_code&&row.application_date&&row.lot_number;
+   const similar=comparable&&bySignature.get(sig);
+   if(similar){similar.warning=similar.warning||'Posible duplicado';row.warning=row.warning||'Posible duplicado'}
+   if(key&&!existing)byID.set(key,row);
+   if(comparable&&!similar)bySignature.set(sig,row);
+   rows.push(row);
+  }
+ }
+ return rows.sort((a,b)=>String(b.application_date||'').localeCompare(String(a.application_date||'')));
+}
 function createClient({rpc,context,clock=()=>Date.now()}){
  let generation=0,active=null;
  function close(){generation++;active=null}
@@ -24,7 +45,7 @@ function createClient({rpc,context,clock=()=>Date.now()}){
    const result=await call('vat_national_record',{p_encounter:a.id},a.scope,gen);
    if(!current()||!UUID.test(result?.patient?.id||'')||!Array.isArray(result.vaccinations))throw Error('Respuesta clínica inválida.');
    const p=result.patient;
-   return {patient:{id:p.id,first_name:p.first_name,paternal_surname:p.paternal_surname,maternal_surname:p.maternal_surname,birth_date:p.birth_date,sex:p.sex},vaccinations:result.vaccinations.map(v=>({vaccine_code:v.vaccine_code,dose_code:v.dose_code,application_date:v.application_date,lot_number:v.lot_number,unit_id:v.unit_id,source:v.source})),history_complete:false};
+   return {patient:{id:p.id,first_name:p.first_name,paternal_surname:p.paternal_surname,maternal_surname:p.maternal_surname,birth_date:p.birth_date,sex:p.sex,origin_unit_name:p.origin_unit_name},vaccinations:reconcileHistory(result.vaccinations,Array.isArray(result.sync_vaccinations)?result.sync_vaccinations:[]),history_complete:false};
   }catch(e){if(gen===generation)close();throw e}
  }
  async function check(){const a=current();if(!a)return false;const gen=generation;try{if(await call('vat_national_check',{p_encounter:a.id},a.scope,gen)!==true)throw Error('Autorización no vigente.');return !!current()}catch(_){if(gen===generation)close();return false}}
@@ -35,7 +56,7 @@ function createClient({rpc,context,clock=()=>Date.now()}){
  }
  return {find,read,check,consent,close,active:()=>!!current()};
 }
-if(typeof module==='object'&&module.exports){module.exports={createClient,identity};return}
+if(typeof module==='object'&&module.exports){module.exports={createClient,identity,reconcileHistory};return}
 if(!root.document)return;
 const doc=root.document;
 function context(){
@@ -70,8 +91,17 @@ function open(){
  function valid(){return panel===p&&scope===context()}
  async function work(fn){if(busy||!valid())return;busy=true;search.disabled=grant.disabled=revoke.disabled=true;result.replaceChildren();status.textContent='Verificando autorización…';try{await fn()}catch(e){if(valid())reset(e.message||'No disponible.')}finally{if(panel===p){busy=false;search.disabled=grant.disabled=revoke.disabled=false}}}
  function display(record){
-  const pt=record.patient;result.replaceChildren(el('h3',[pt.first_name,pt.paternal_surname,pt.maternal_surname].filter(Boolean).join(' ')),el('p','Nacimiento: '+(pt.birth_date||'No informado')+' · Sexo: '+(pt.sex||'No informado')),el('p','Historial preliminar de consulta. No acredita un esquema completo ni habilita vacunación interunidad.'));
-  const wrap=el('div');wrap.style.overflowX='auto';const t=el('table');t.className='table';const head=el('tr');for(const k of ['Biológico','Dosis','Fecha','Lote','Origen'])head.append(el('th',k));t.append(head);for(const v of record.vaccinations){const row=el('tr');for(const k of ['vaccine_code','dose_code','application_date','lot_number','source'])row.append(el('td',v[k]||'—'));t.append(row)}wrap.append(t);result.append(wrap);
+  const pt=record.patient;result.replaceChildren(el('h3',[pt.first_name,pt.paternal_surname,pt.maternal_surname].filter(Boolean).join(' ')),el('p','Nacimiento: '+(pt.birth_date||'No informado')+' · Sexo: '+(pt.sex||'No informado')),el('p','Unidad de origen: '+(pt.origin_unit_name||'No informada')),el('p','Historial documental preliminar. No acredita un esquema completo ni habilita vacunación interunidad.'));
+  const groups=new Map();for(const v of record.vaccinations){const k=v.vaccine_code||'Biológico no identificado';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(v)}
+  const history=el('details');history.open=true;history.append(el('summary','Historial de vacunación por biológico ('+record.vaccinations.length+' registros)'));
+  if(!groups.size)history.append(el('p','Sin registros identificados. No significa que el paciente no esté vacunado.'));
+  for(const [vaccine,records] of [...groups].sort(([a],[b])=>a.localeCompare(b))){
+   const group=el('details');group.style.cssText='border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin:8px 0';group.append(el('summary',vaccine+' · '+records.length+' registro(s)'));
+   for(const v of records){const item=el('div');item.style.cssText='padding:10px 0;border-bottom:1px solid #e2e8f0';item.append(el('strong','Dosis '+(v.dose_code||'—')+' · '+(v.application_date||'Fecha no informada')),el('div','Lote: '+(v.lot_number||'—')+' · '+(v.unit_name||'Unidad no informada')),el('small',v.source));if(v.warning){const warning=el('p',v.warning+' — requiere revisión');warning.style.color='#92400e';item.append(warning)}group.append(item)}
+   history.append(group);
+  }
+  result.append(history);
+
  }
  form.onsubmit=e=>{e.preventDefault();work(async()=>{if(!await client.find(curp.value,birth.value,checked.checked)){if(valid())reset('No hay una consulta autorizada disponible. Verifica identidad y consentimiento con la unidad de origen.');return}const data=await client.read();if(valid()){display(data);status.textContent='Consulta autorizada temporalmente.';curp.value='';birth.value='';checked.checked=false}})};
  grant.onclick=()=>work(async()=>{const ok=await client.consent(curp.value,birth.value,true,evidence.value,representative.value,checked.checked);if(valid())reset(ok===true?'Autorización registrada por la unidad de origen.':'No se pudo confirmar la autorización.')});
