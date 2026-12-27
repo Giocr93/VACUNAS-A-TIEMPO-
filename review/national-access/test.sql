@@ -130,3 +130,5 @@ do $$ begin
  if has_function_privilege('anon','public.vat_national_admin_units()','execute') then raise exception 'Public overview';end if;
 end $$;
 reset role;
+
+\ir test-direct-scope.sql
