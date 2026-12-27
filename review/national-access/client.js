@@ -3,6 +3,17 @@
 'use strict';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const identity=(curp,birth)=>{const c=String(curp||'').trim().toUpperCase(),b=String(birth||'');if(!/^[A-Z0-9]{18}$/.test(c)||!/^\d{4}-\d{2}-\d{2}$/.test(b)||Number.isNaN(Date.parse(b))||new Date(b+'T00:00:00Z').toISOString().slice(0,10)!==b)throw Error('Ingresa CURP completa y fecha de nacimiento válida.');return {p_curp:c,p_birth:b}};
+const ONSITE_VERSION='vat-onsite-draft-1';
+const ONSITE_NOTICE='Autorizo al profesional y a la unidad que me atienden a consultar mi expediente de vacunación nacional para esta atención. No autorizo el acceso indiscriminado ni la copia del expediente a otro padrón. Puedo revocar esta autorización. Esta autorización no sustituye el consentimiento para procedimientos clínicos.';
+function validSignature(strokes){
+ if(!Array.isArray(strokes)||strokes.length<1||strokes.length>32||JSON.stringify(strokes).length>65536)return false;
+ let n=0,minx=10001,miny=10001,maxx=-1,maxy=-1;
+ for(const stroke of strokes){if(!Array.isArray(stroke)||!stroke.length)return false;for(const point of stroke){
+  if(!Array.isArray(point)||point.length!==2||point.some(v=>!Number.isInteger(v)||v<0||v>10000)||++n>1800)return false;
+  const [x,y]=point;minx=Math.min(minx,x);maxx=Math.max(maxx,x);miny=Math.min(miny,y);maxy=Math.max(maxy,y);
+ }}
+ return n>=2&&(maxx-minx>=100||maxy-miny>=100);
+}
 // Only identical explicit IDs in the same unit can be joined; ambiguous rows remain visible.
 function reconcileHistory(structured,synced=[]){
  const rows=[],byID=new Map(),bySignature=new Map();
@@ -51,6 +62,23 @@ function createClient({rpc,context,clock=()=>Date.now()}){
   active={id:found.encounter_id,scope:key,expires:clock()+20*60000};
   return true;
  }
+ async function authorizeOnsite({requestId,curp,birth,checked,acknowledged,representative,signerName,mode,signature,paperChecked}){
+  const id=identity(curp,birth),name=String(signerName||'').trim();
+  if(!UUID.test(requestId||'')||checked!==true||acknowledged!==true||!['titular','representante_legal'].includes(representative)||name.length<3||name.length>160||!['pantalla','papel'].includes(mode))throw Error('Completa la identidad, representación y consentimiento.');
+  if(mode==='pantalla'&&!validSignature(signature))throw Error('Se requiere una firma manuscrita.');
+  if(mode==='papel'&&paperChecked!==true)throw Error('Verifica el original firmado en papel.');
+  close();const key=scope(),gen=generation;
+  const found=await call('vat_national_authorize_onsite',{p_request_id:requestId,...id,p_identity_checked:true,p_acknowledged:true,p_notice_version:ONSITE_VERSION,p_representative:representative,p_signer_name:name,p_mode:mode,p_signature:mode==='pantalla'?signature:null,p_paper_checked:mode==='papel'},key,gen);
+  if(found?.available!==true||!UUID.test(found.encounter_id||'')||found.receipt_id!==requestId||!Number.isFinite(found.ttl_seconds)||found.ttl_seconds<=0)return null;
+  active={id:found.encounter_id,scope:key,expires:clock()+Math.min(1200,found.ttl_seconds)*1000,receipt:found.receipt_id};
+  return {receipt:found.receipt_id,expires_at:found.expires_at};
+ }
+ async function revokeOnsite(){
+  const a=current();if(!a?.receipt)throw Error('No hay autorización presencial vigente.');
+  const gen=generation;
+  try{if(await call('vat_national_revoke_onsite',{p_receipt:a.receipt},a.scope,gen)!==true)throw Error('No se confirmó la revocación.');return true}
+  finally{if(gen===generation)close()}
+ }
  async function read(){
   const a=current();if(!a)throw Error('Consulta cerrada.');
   const gen=generation;
@@ -67,9 +95,9 @@ function createClient({rpc,context,clock=()=>Date.now()}){
   close();const key=scope(),gen=generation;
   return await call('vat_national_consent_by_identity',{...identity(curp,birth),p_granted:granted,p_notice:'vat-national-draft-1',p_evidence:evidence,p_representative:representative},key,gen);
  }
- return {find,read,check,consent,close,active:()=>!!current()};
+ return {find,read,check,consent,authorizeOnsite,revokeOnsite,close,active:()=>!!current()};
 }
-if(typeof module==='object'&&module.exports){module.exports={createClient,identity,reconcileHistory,cartillaEvidence};return}
+if(typeof module==='object'&&module.exports){module.exports={createClient,identity,reconcileHistory,cartillaEvidence,validSignature,ONSITE_NOTICE,ONSITE_VERSION};return}
 if(!root.document)return;
 const doc=root.document;
 function context(){
@@ -82,6 +110,19 @@ const client=createClient({context,rpc:async(name,args)=>{const c=await root.VAT
 let panel=null,timer=0,busy=false;
 const el=(tag,text)=>{const n=doc.createElement(tag);if(text!=null)n.textContent=text;return n};
 function clear(){client.close();if(timer)clearInterval(timer);timer=0;if(panel){panel.remove();panel=null}busy=false;}
+function signaturePad(){
+ const canvas=el('canvas');canvas.width=760;canvas.height=240;canvas.style.cssText='display:block;width:100%;height:150px;border:1px solid #94a3b8;border-radius:8px;background:#fff;touch-action:none';
+ canvas.setAttribute('aria-label','Firma manuscrita con dedo, lápiz o ratón');
+ const ctx=canvas.getContext('2d');ctx.lineWidth=3;ctx.strokeStyle='#17354c';ctx.lineCap='round';ctx.lineJoin='round';
+ let strokes=[],stroke=null,pointer=null,total=0;
+ function point(e){const r=canvas.getBoundingClientRect();return [Math.round(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*10000),Math.round(Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))*10000)]}
+ function draw(a,b){ctx.beginPath();ctx.moveTo(a[0]*canvas.width/10000,a[1]*canvas.height/10000);ctx.lineTo(b[0]*canvas.width/10000,b[1]*canvas.height/10000);ctx.stroke()}
+ canvas.addEventListener('pointerdown',e=>{if(pointer!==null||strokes.length>=32||total>=1800)return;e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture?.(pointer);stroke=[point(e)];strokes.push(stroke);total++});
+ canvas.addEventListener('pointermove',e=>{if(e.pointerId!==pointer||!stroke||total>=1800)return;e.preventDefault();const q=point(e),last=stroke.at(-1);if(q[0]===last[0]&&q[1]===last[1])return;draw(last,q);stroke.push(q);total++});
+ function end(e){if(e.pointerId===pointer){pointer=null;stroke=null}}
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,end);
+ return {canvas,value:()=>JSON.parse(JSON.stringify(strokes)),clear:()=>{strokes=[];stroke=null;pointer=null;total=0;ctx.clearRect(0,0,canvas.width,canvas.height)}};
+}
 function open(){
  if(panel||!context())return;
  const scope=context(),p=el('dialog');panel=p;
@@ -96,13 +137,38 @@ function open(){
  const search=el('button','Consultar expediente');search.className='btn primary';search.type='submit';form.append(search);
  const status=el('p');status.setAttribute('role','status');const result=el('section');
  p.append(form,status,result);
+ const onsite=el('details');onsite.id='vatNationalOnsite';onsite.style.cssText='border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin:10px 0';
+ onsite.append(el('summary','Autorizar en esta unidad · sin cuenta de Familias'),el('h3','Consentimiento presencial'),el('p','Formato candidato, sujeto a validación institucional. La autorización es para una atención individual y caduca en 20 minutos.'),el('p',ONSITE_NOTICE));
+ const signerLabel=el('label','Nombre completo de quien firma (titular o representante legal)'),signer=el('input');signer.maxLength=160;signer.autocomplete='off';signer.style.width='100%';signerLabel.append(signer);
+ const repLabel=el('label','Firma en calidad de'),onsiteRep=el('select');onsiteRep.append(new Option('Titular','titular'),new Option('Representante legal','representante_legal'));repLabel.append(onsiteRep);
+ const modeLabel=el('label','Medio de consentimiento'),mode=el('select');mode.append(new Option('Firma en pantalla','pantalla'),new Option('Documento firmado en papel','papel'));modeLabel.append(mode);
+ const ackLabel=el('label'),ack=el('input');ack.type='checkbox';ackLabel.append(ack,doc.createTextNode(' La persona recibió la información, acepta la consulta y el profesional verificó identidad y, cuando procede, representación legal.'));
+ const pad=signaturePad(),signbox=el('div'),erase=el('button','Borrar firma');erase.type='button';erase.className='btn secondary';erase.onclick=()=>pad.clear();signbox.append(el('p','Firma aquí con el dedo, lápiz o ratón.'),pad.canvas,erase);
+ let requestId=null;const paperbox=el('div');paperbox.hidden=true;const folio=el('p'),print=el('button','Imprimir consentimiento para firma'),paperLabel=el('label'),paperChecked=el('input');print.type='button';print.className='btn secondary';paperChecked.type='checkbox';paperLabel.append(paperChecked,doc.createTextNode(' He verificado y resguardado el original firmado con este folio.'));paperbox.append(folio,print,paperLabel);
+ const authorize=el('button','Firmar y consultar expediente');authorize.type='button';authorize.className='btn primary';onsite.append(signerLabel,repLabel,modeLabel,ackLabel,signbox,paperbox,authorize);
+ const retract=el('button','Revocar autorización de esta atención');retract.type='button';retract.className='btn secondary';retract.hidden=true;
+ p.insertBefore(onsite,status);p.insertBefore(retract,result);
+ function ensureFolio(){if(!requestId){requestId=root.crypto.randomUUID();folio.textContent='Folio del documento: '+requestId}return requestId}
+ function resetOnsite(){requestId=null;folio.textContent='';signer.value='';ack.checked=false;paperChecked.checked=false;pad.clear();onsiteRep.value='titular';mode.value='pantalla';signbox.hidden=false;paperbox.hidden=true;onsite.open=false;retract.hidden=true;authorize.textContent='Firmar y consultar expediente'}
+ mode.onchange=()=>{pad.clear();paperChecked.checked=false;requestId=null;signbox.hidden=mode.value!=='pantalla';paperbox.hidden=mode.value!=='papel';authorize.textContent=mode.value==='papel'?'Registrar documento y consultar expediente':'Firmar y consultar expediente';if(mode.value==='papel')ensureFolio()};
+ // Changing identity or signer invalidates the prior form and its folio.
+ for(const field of [curp,birth,signer,onsiteRep])field.addEventListener('change',()=>{requestId=null;pad.clear();paperChecked.checked=false;if(mode.value==='papel')ensureFolio()});
+ print.onclick=()=>{
+  try{const id=identity(curp.value,birth.value);if(!checked.checked||signer.value.trim().length<3)throw Error('Completa la identidad y el nombre de quien firma.');
+   const ref=ensureFolio(),w=root.open('','_blank');if(!w)throw Error('Permite ventanas emergentes para imprimir.');w.opener=null;
+   const d=w.document;d.title='Consentimiento presencial · VAT';const make=(tag,value)=>{const node=d.createElement(tag);node.textContent=value;return node};
+   const st=d.createElement('style');st.textContent='body{font:16px system-ui,sans-serif;max-width:760px;margin:40px auto;padding:24px;line-height:1.6;color:#172c3d}h1{font-size:24px}p{margin:14px 0}@media print{body{margin:0}}';d.head.append(st);
+   d.body.replaceChildren(make('h1','Vacunas a Tiempo · Consentimiento presencial'),make('p','Formato candidato sujeto a validación institucional.'),make('p','Folio: '+ref+' · Versión '+ONSITE_VERSION),make('p','CURP proporcionada: '+id.p_curp+' · Nacimiento: '+id.p_birth),make('p','Nombre de quien firma: '+signer.value.trim()+' · '+(onsiteRep.value==='titular'?'Titular':'Representante legal')),make('p','Unidad / profesional: '+(root.VATUnitContext?.currentUnit?.()||'')+' / '+(root.VATIdentity?.current?.()?.name||root.VATIdentity?.current?.()?.id||'')),make('p','Fecha: '+new Date().toLocaleString('es-MX')),make('p',ONSITE_NOTICE),make('p','Firma de la persona titular o representante: __________________________'),make('p','Nombre y firma del profesional que verifica: __________________________'),make('p','Resguardar el original firmado con este folio. No constituye consentimiento para procedimientos clínicos.'));
+   w.focus();w.print();
+  }catch(e){status.textContent=e.message}
+ };
  const consent=el('details');consent.append(el('summary','Registrar o revocar consentimiento · unidad de origen'),el('p','Solo después de verificar el documento de consentimiento y la representación. Usa la referencia interna de evidencia, no nombres, fotografías ni datos de documentos.'));
  const evidence=el('input');evidence.placeholder='Referencia interna de evidencia';evidence.maxLength=100;evidence.autocomplete='off';
  const representative=el('select');representative.append(new Option('Titular','titular'),new Option('Representante legal','representante_legal'));
  const actions=el('div');const grant=el('button','Registrar autorización'),revoke=el('button','Revocar autorización');grant.className='btn primary';revoke.className='btn secondary';actions.append(grant,revoke);consent.append(evidence,representative,actions);p.append(consent);
- function reset(message){client.close();result.replaceChildren();status.textContent=message;curp.value='';birth.value='';evidence.value='';checked.checked=false;}
+ function reset(message){client.close();result.replaceChildren();status.textContent=message;curp.value='';birth.value='';evidence.value='';checked.checked=false;resetOnsite();}
  function valid(){return panel===p&&scope===context()}
- async function work(fn){if(busy||!valid())return;busy=true;search.disabled=grant.disabled=revoke.disabled=true;result.replaceChildren();status.textContent='Verificando autorización…';try{await fn()}catch(e){if(valid())reset(e.message||'No disponible.')}finally{if(panel===p){busy=false;search.disabled=grant.disabled=revoke.disabled=false}}}
+ async function work(fn,preserve=false){if(busy||!valid())return;busy=true;const controls=[search,grant,revoke,authorize,retract,print,erase,curp,birth,checked,signer,onsiteRep,mode,ack,paperChecked,evidence,representative];for(const c of controls)c.disabled=true;pad.canvas.style.pointerEvents='none';result.replaceChildren();status.textContent='Verificando autorización…';try{await fn()}catch(e){if(valid()){if(preserve)status.textContent=e.message||'No disponible.';else reset(e.message||'No disponible.')}}finally{if(panel===p){busy=false;for(const c of controls)c.disabled=false;pad.canvas.style.pointerEvents=''}}}
  function display(record){
   const pt=record.patient;result.replaceChildren(el('h3',[pt.first_name,pt.paternal_surname,pt.maternal_surname].filter(Boolean).join(' ')),el('p','Nacimiento: '+(pt.birth_date||'No informado')+' · Sexo: '+(pt.sex||'No informado')),el('p','Unidad de origen: '+(pt.origin_unit_name||'No informada')),el('p','Historial documental preliminar. No acredita un esquema completo ni habilita vacunación interunidad.'));
   try{
@@ -125,7 +191,14 @@ function open(){
   result.append(history);
 
  }
- form.onsubmit=e=>{e.preventDefault();work(async()=>{if(!await client.find(curp.value,birth.value,checked.checked)){if(valid())reset('No hay una consulta autorizada disponible. Verifica identidad y consentimiento con la unidad de origen.');return}const data=await client.read();if(valid()){display(data);status.textContent='Consulta autorizada temporalmente.';curp.value='';birth.value='';checked.checked=false}})};
+ form.onsubmit=e=>{e.preventDefault();work(async()=>{if(!await client.find(curp.value,birth.value,checked.checked)){if(valid()){status.textContent='No hay consulta autorizada disponible. Puedes solicitar consentimiento presencial sin cuenta de Familias.';onsite.open=true;retract.hidden=true;}return}const data=await client.read();if(valid()){resetOnsite();display(data);status.textContent='Consulta autorizada temporalmente.';curp.value='';birth.value='';checked.checked=false}})};
+ authorize.onclick=()=>work(async()=>{
+  const r=await client.authorizeOnsite({requestId:ensureFolio(),curp:curp.value,birth:birth.value,checked:checked.checked,acknowledged:ack.checked,representative:onsiteRep.value,signerName:signer.value,mode:mode.value,signature:pad.value(),paperChecked:paperChecked.checked});
+  if(!valid())return;
+  if(!r){status.textContent='No se pudo autorizar. Verifica la identidad, la representación y la disponibilidad del expediente.';return}
+  const data=await client.read();if(valid()){resetOnsite();display(data);retract.hidden=false;status.textContent='Consentimiento presencial registrado. Folio: '+r.receipt+' · vigente hasta '+new Date(r.expires_at).toLocaleTimeString('es-MX');curp.value='';birth.value='';checked.checked=false}
+ },true);
+ retract.onclick=()=>work(async()=>{const ok=await client.revokeOnsite();if(valid())reset(ok?'Autorización presencial revocada.':'No se confirmó la revocación.')});
  grant.onclick=()=>work(async()=>{const ok=await client.consent(curp.value,birth.value,true,evidence.value,representative.value,checked.checked);if(valid())reset(ok===true?'Autorización registrada por la unidad de origen.':'No se pudo confirmar la autorización.')});
  revoke.onclick=()=>work(async()=>{const ok=await client.consent(curp.value,birth.value,false,evidence.value,representative.value,checked.checked);if(valid())reset(ok===false?'Autorización revocada.':'No se pudo confirmar la revocación.')});
  p.addEventListener('close',()=>{if(panel===p)clear()},{once:true});doc.body.append(p);p.showModal();
