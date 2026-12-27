@@ -132,3 +132,5 @@ end $$;
 reset role;
 
 \ir test-direct-scope.sql
+
+\ir test-sync-boundary.sql
