@@ -1,8 +1,8 @@
-# Esta rama no puede publicar en Netlify. Solo la rama release aprobada.
+# Production remains on 2.3.4.39 until the coordinated national access cut is approved.
+# This explicit review gate ALSO prevents accidental publishing if the draft is merged.
 [build]
-  command = "test \"$BRANCH\" = release/v2.3.4.24-egress-seguro && rm -rf dist && python3 production-rapid/fetch_snapshot.py dist && python3 production-rapid/build_release.py dist && python3 production-rapid/verify_release.py dist"
+  command = "echo 'Acceso nacional: revisión aislada; publicación bloqueada hasta cierre de rutas heredadas y validación del backend' && exit 1"
   publish = "dist"
   functions = "netlify/functions"
-
 [build.environment]
   NODE_VERSION = "20"
