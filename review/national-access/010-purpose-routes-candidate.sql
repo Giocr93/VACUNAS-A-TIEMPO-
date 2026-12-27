@@ -5,7 +5,7 @@ CREATE OR REPLACE FUNCTION public.ae_search_vat_identity(p_unit uuid, p_query te
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
-AS $function$ BEGIN IF NOT public.vat_national_operating_unit(p_unit) OR NOT coalesce(public.ae_can_write_unit(p_unit),false) THEN RAISE EXCEPTION 'AE access denied'; END IF; IF p_query IS NULL OR length(trim(p_query))<4 OR length(p_query)>100 THEN RAISE EXCEPTION 'Invalid search'; END IF; RETURN QUERY SELECT p.id,p.first_name,p.paternal_surname,p.maternal_surname,p.curp,p.birth_date,p.sex,p.phone FROM public.patients p WHERE p.unit_id=p_unit AND coalesce(p.registered_unit_id,p.unit_id)=p_unit AND NOT p.deleted AND p.merged_into_patient_id IS NULL AND (strpos(lower(concat_ws(' ',p.first_name,p.paternal_surname,p.maternal_surname)),lower(trim(p_query)))>0 OR upper(p.curp)=upper(trim(p_query)) OR p.phone=trim(p_query) OR p.local_id=trim(p_query)) ORDER BY p.first_name,p.id LIMIT 20; END $function$
+AS $function$ BEGIN IF NOT public.vat_national_operating_unit(p_unit) OR NOT coalesce(public.ae_can_write_unit(p_unit),false) THEN RAISE EXCEPTION 'AE access denied' USING ERRCODE='42501'; END IF; IF p_query IS NULL OR length(trim(p_query))<4 OR length(p_query)>100 THEN RAISE EXCEPTION 'Invalid search'; END IF; RETURN QUERY SELECT p.id,p.first_name,p.paternal_surname,p.maternal_surname,p.curp,p.birth_date,p.sex,p.phone FROM public.patients p WHERE p.unit_id=p_unit AND coalesce(p.registered_unit_id,p.unit_id)=p_unit AND NOT p.deleted AND p.merged_into_patient_id IS NULL AND (strpos(lower(concat_ws(' ',p.first_name,p.paternal_surname,p.maternal_surname)),lower(trim(p_query)))>0 OR upper(p.curp)=upper(trim(p_query)) OR p.phone=trim(p_query) OR p.local_id=trim(p_query)) ORDER BY p.first_name,p.id LIMIT 20; END $function$
 ;
 
 CREATE OR REPLACE FUNCTION public.ae_import_vat_identity(p_unit uuid, p_vat_id uuid)
@@ -13,7 +13,7 @@ CREATE OR REPLACE FUNCTION public.ae_import_vat_identity(p_unit uuid, p_vat_id u
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$ DECLARE v uuid; BEGIN IF NOT public.vat_national_operating_unit(p_unit) OR NOT coalesce(public.ae_can_write_unit(p_unit),false) THEN RAISE EXCEPTION 'AE access denied'; END IF; INSERT INTO public.ae_patients(unit_id,vat_patient_id,first_name,paternal_surname,maternal_surname,curp,birth_date,sex,phone,created_by) SELECT p_unit,p.id,p.first_name,p.paternal_surname,p.maternal_surname,p.curp,p.birth_date,p.sex,p.phone,auth.uid() FROM public.patients p WHERE p.id=p_vat_id AND p.unit_id=p_unit AND coalesce(p.registered_unit_id,p.unit_id)=p_unit AND NOT p.deleted AND p.merged_into_patient_id IS NULL ON CONFLICT(unit_id,vat_patient_id) DO NOTHING RETURNING id INTO v; IF v IS NULL THEN SELECT a.id INTO v FROM public.ae_patients a JOIN public.patients p ON p.id=a.vat_patient_id WHERE a.unit_id=p_unit AND a.vat_patient_id=p_vat_id AND p.unit_id=p_unit AND coalesce(p.registered_unit_id,p.unit_id)=p_unit AND NOT p.deleted AND p.merged_into_patient_id IS NULL; END IF; IF v IS NULL THEN RAISE EXCEPTION 'Patient unavailable'; END IF; RETURN v; END $function$
+AS $function$ DECLARE v uuid; BEGIN IF NOT public.vat_national_operating_unit(p_unit) OR NOT coalesce(public.ae_can_write_unit(p_unit),false) THEN RAISE EXCEPTION 'AE access denied' USING ERRCODE='42501'; END IF; INSERT INTO public.ae_patients(unit_id,vat_patient_id,first_name,paternal_surname,maternal_surname,curp,birth_date,sex,phone,created_by) SELECT p_unit,p.id,p.first_name,p.paternal_surname,p.maternal_surname,p.curp,p.birth_date,p.sex,p.phone,auth.uid() FROM public.patients p WHERE p.id=p_vat_id AND p.unit_id=p_unit AND coalesce(p.registered_unit_id,p.unit_id)=p_unit AND NOT p.deleted AND p.merged_into_patient_id IS NULL ON CONFLICT(unit_id,vat_patient_id) DO NOTHING RETURNING id INTO v; IF v IS NULL THEN SELECT a.id INTO v FROM public.ae_patients a JOIN public.patients p ON p.id=a.vat_patient_id WHERE a.unit_id=p_unit AND a.vat_patient_id=p_vat_id AND p.unit_id=p_unit AND coalesce(p.registered_unit_id,p.unit_id)=p_unit AND NOT p.deleted AND p.merged_into_patient_id IS NULL; END IF; IF v IS NULL THEN RAISE EXCEPTION 'Patient unavailable'; END IF; RETURN v; END $function$
 ;
 
 CREATE OR REPLACE FUNCTION public.vat_confirm_family_patient(p_member_id uuid, p_patient_id uuid)
@@ -133,6 +133,7 @@ begin
 
   perform vat_national.clinician();
   if not exists(select 1 from public.profiles p where p.id=uid and p.active and p.role in ('enfermeria','responsable','director','administrador')) then return jsonb_build_object('ok',false,'error','not_authorized');end if;
+  if not exists(select 1 from public.family_vaccine_entries e join public.family_links l on l.family_member_id=e.family_member_id and l.status='aprobado' join public.patients p on p.id=l.patient_id and p.local_id=l.patient_record_id where e.id=p_entry_id and public.vat_national_local_patient(p.id,l.unit_id)) then return jsonb_build_object('ok',false,'error','not_authorized');end if;
   select e.* into ent
   from public.family_vaccine_entries e
   where e.id=p_entry_id
@@ -156,7 +157,7 @@ begin
   where fl.family_member_id=ent.family_member_id
     and fl.status='aprobado'
   order by fl.approved_at desc nulls last, fl.requested_at desc
-  limit 1;
+  limit 1 for share;
 
   if not found then
     return jsonb_build_object('ok',false,'error','member_not_linked');
@@ -411,5 +412,99 @@ $function$
 ;
 revoke execute on function public.ae_search_vat_identity(uuid,text),public.ae_import_vat_identity(uuid,uuid),public.vat_confirm_family_patient(uuid,uuid),public.vat_family_create_confirmed_patient(uuid,uuid,text,text,text),public.vat_admin_get_patient_affiliation(uuid),public.vat_admin_set_patient_affiliation(uuid,text),public.family_professional_promote_entry(uuid,text),public.family_professional_review_queue(text) from public,anon;
 grant execute on function public.ae_search_vat_identity(uuid,text),public.ae_import_vat_identity(uuid,uuid),public.vat_confirm_family_patient(uuid,uuid),public.vat_family_create_confirmed_patient(uuid,uuid,text,text,text),public.vat_admin_get_patient_affiliation(uuid),public.vat_admin_set_patient_affiliation(uuid,text),public.family_professional_promote_entry(uuid,text),public.family_professional_review_queue(text) to authenticated;
+CREATE OR REPLACE FUNCTION public.family_professional_review_entry(p_entry_id uuid, p_decision text, p_notes text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  uid uuid := auth.uid();
+  ent public.family_vaccine_entries%rowtype;
+  linkrow public.family_links%rowtype;
+  prof public.profiles%rowtype;
+  old_status text;
+begin
+  if uid is null then
+    return jsonb_build_object('ok',false,'error','not_authenticated');
+  end if;
+
+  if p_decision not in ('verificado','requiere_aclaracion','rechazado') then
+    return jsonb_build_object('ok',false,'error','invalid_decision');
+  end if;
+
+  perform vat_national.clinician();
+  if not exists(select 1 from public.profiles p where p.id=uid and p.active and p.role in ('enfermeria','responsable','director','administrador'))
+  or not exists(select 1 from public.family_vaccine_entries e join public.family_links l on l.family_member_id=e.family_member_id and l.status='aprobado' join public.patients p on p.id=l.patient_id and p.local_id=l.patient_record_id where e.id=p_entry_id and public.vat_national_local_patient(p.id,l.unit_id)) then
+    return jsonb_build_object('ok',false,'error','not_authorized');
+  end if;
+  select e.* into ent
+  from public.family_vaccine_entries e
+  where e.id=p_entry_id
+  limit 1
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok',false,'error','entry_not_found');
+  end if;
+
+  select fl.* into linkrow
+  from public.family_links fl
+  where fl.family_member_id=ent.family_member_id
+    and fl.status='aprobado'
+  order by fl.approved_at desc nulls last, fl.requested_at desc
+  limit 1 for share;
+
+  if not found then
+    return jsonb_build_object('ok',false,'error','member_not_linked');
+  end if;
+
+  select p.* into prof
+  from public.profiles p
+  where p.id=uid and p.active=true
+    and p.role in ('enfermeria','responsable','director','supervisor','administrador')
+  limit 1;
+
+  if not found then
+    return jsonb_build_object('ok',false,'error','not_authorized');
+  end if;
+
+  if not public.vat_national_operating_unit(linkrow.unit_id) or not public.vat_national_local_patient(linkrow.patient_id,linkrow.unit_id) or not exists(select 1 from public.patients p where p.id=linkrow.patient_id and p.local_id=linkrow.patient_record_id) then
+    return jsonb_build_object('ok',false,'error','unit_access_denied');
+  end if;
+
+  old_status := ent.verification_status;
+
+  update public.family_vaccine_entries
+  set verification_status=p_decision,
+      verified_by=uid,
+      verified_at=now(),
+      verification_notes=nullif(trim(coalesce(p_notes,'')),''),
+      updated_at=now()
+  where id=p_entry_id;
+
+  insert into public.family_review_events(
+    vaccine_entry_id, unit_id, reviewer_id, previous_status, new_status, notes
+  ) values (
+    p_entry_id, linkrow.unit_id, uid, old_status, p_decision,
+    nullif(trim(coalesce(p_notes,'')),'')
+  );
+
+  return jsonb_build_object(
+    'ok',true,
+    'entry_id',p_entry_id,
+    'previous_status',old_status,
+    'verification_status',p_decision,
+    'reviewed_at',now(),
+    'vat_record_created',false,
+    'canonical_record_created',false,
+    'canonical_vaccination_id',ent.linked_vaccination_id,
+    'incorporation_required', (p_decision='verificado')
+  );
+end;
+$function$
+;
+revoke execute on function public.family_professional_review_entry(uuid,text,text) from public,anon;
+grant execute on function public.family_professional_review_entry(uuid,text,text) to authenticated;
 commit;
 
