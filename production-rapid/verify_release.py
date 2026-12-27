@@ -17,6 +17,7 @@ changed.update("js/modules/"+m for m in FORMAT_CHANGED)
 from patch_census import MODULES as CENSUS_MODULES,CHANGED as CENSUS_CHANGED
 added.update('js/modules/'+m for m in CENSUS_MODULES)
 changed.update('js/modules/'+m for m in CENSUS_CHANGED)
+changed.add('js/modules/module-106-family-registration.js')
 actual={p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()}
 assert actual==set(manifest)|added, (actual-set(manifest)-added,set(manifest)-actual)
 for p,h in manifest.items():
@@ -28,12 +29,14 @@ for alias in ('Vacunas_a_Tiempo.html','vacunas_a_tiempo.html'):
 assert html.count('module-57-vat-v193151-curp-provisional.js?v=2.3.4.40')==1
 assert "classList.contains('vat-rapid-new'))return ''" in (out/'js/modules/module-57-vat-v193151-curp-provisional.js').read_text()
 assert html.count('module-107-vat-rapid-production.js?v=2.3.4.40')==1
-for m in (*HISTORY_MODULES,*FORMAT_MODULES,*FORMAT_CHANGED,*CENSUS_MODULES,*CENSUS_CHANGED,"module-118-vat-national-access.js"):
+for m in (*HISTORY_MODULES,*FORMAT_MODULES,*FORMAT_CHANGED,*CENSUS_MODULES,*CENSUS_CHANGED,"module-118-vat-national-access.js","module-106-family-registration.js"):
     assert html.count(m+"?v=2.3.4.40")==1
     assert m+"?v=2.3.4.40" in (out/"service-worker.js").read_text()
 assert html.count('module-85-vat-v232-flow-audit-fixes.js?v=2.3.4.40')==1
 assert 'module-85-vat-v232-flow-audit-fixes.js?v=2.3.4.40' in (out/'service-worker.js').read_text()
 assert "service-worker.js?v=2.3.4.40" in html
+assert 'vat_superadmin_global_patients' not in (out/'js/modules/module-106-family-registration.js').read_text()
+assert 'vat_national_family_match' in (out/'js/modules/module-106-family-registration.js').read_text()
 assert "vatDemoEnter" not in html and "beta-demo-data.js" not in html
 assert "const CACHE_NAME='vat-v2.3.4.40'" in (out/'service-worker.js').read_text()
 assert "const VERSION='2.3.4.40'" in (out/'js/modules/module-100-vat-v2349-core-recovery.js').read_text()

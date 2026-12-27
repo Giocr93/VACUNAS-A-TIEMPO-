@@ -7,18 +7,25 @@ create schema auth;
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)$$;
 create table auth.sessions(id uuid primary key,user_id uuid,not_after timestamptz);
-create table public.units(id uuid primary key,active boolean);
+create table public.units(id uuid primary key,active boolean,name text);
 create table public.profiles(id uuid primary key,unit_id uuid,active boolean,role text);
 create table public.patients(id uuid primary key,unit_id uuid,registered_unit_id uuid,merged_into_patient_id uuid,deleted boolean,curp text,birth_date date,first_name text,paternal_surname text,maternal_surname text,sex text);
 create table public.vaccinations(id uuid primary key,patient_id uuid,unit_id uuid,vaccine_code text,dose_code text,application_date date,lot_number text,source text,deleted boolean);
-insert into public.units values ('00000000-0000-0000-0000-000000000001',true),('00000000-0000-0000-0000-000000000002',true);
+insert into public.units values ('00000000-0000-0000-0000-000000000001',true,'Unidad A ficticia'),('00000000-0000-0000-0000-000000000002',true,'Unidad B ficticia');
 insert into public.profiles values ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001',true,'enfermeria'),('10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000002',true,'enfermeria'),('10000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000002',true,'familiar');
 insert into auth.sessions values ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',null),('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002',null),('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003',null);
 insert into public.patients values ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001',null,false,'TEST200101HXXABC00','2001-01-01','Paciente','Prueba','Ficticia','M');
 insert into public.vaccinations values ('40000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','DEMO','1','2020-01-01','LOTE-FICTICIO','test',false);
+create table public.family_accounts(id uuid primary key,user_id uuid);
+create table public.family_members(id uuid primary key,family_account_id uuid,link_status text,linked_patient_id uuid,birth_date date,full_name text,curp text);
+create table public.family_registration_requests(member_id uuid,requested_by uuid);
+insert into public.family_accounts values ('50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003');
+insert into public.family_members values ('60000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','independiente',null,'2001-01-01','Paciente Prueba Ficticia','TEST200101HXXABC00'),('60000000-0000-0000-0000-000000000002','50000000-0000-0000-0000-000000000001','independiente',null,'2001-01-01','Paciente Prueba Ficticia','TEST200101HXXABC00');
+insert into public.family_registration_requests values ('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003');
 \ir 001-national-access-candidate.sql
+\ir 003-family-match-candidate.sql
 do $$ begin
- if has_function_privilege('anon','public.vat_national_find(text,date,boolean)','execute') or has_function_privilege('anon','public.vat_national_check(uuid)','execute') or has_function_privilege('anon','public.vat_national_consent_by_identity(text,date,boolean,text,text,text)','execute') or has_table_privilege('authenticated','vat_national.consents','select') then raise exception 'Unexpected privilege';end if;
+ if has_function_privilege('anon','public.vat_national_find(text,date,boolean)','execute') or has_function_privilege('anon','public.vat_national_check(uuid)','execute') or has_function_privilege('anon','public.vat_national_consent_by_identity(text,date,boolean,text,text,text)','execute') or has_function_privilege('anon','public.vat_national_family_match(uuid)','execute') or has_table_privilege('authenticated','vat_national.consents','select') then raise exception 'Unexpected privilege';end if;
 end $$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
@@ -59,6 +66,17 @@ select set_config('request.jwt.claims','{"session_id":"20000000-0000-0000-0000-0
 do $$ begin
  begin perform public.vat_national_record(current_setting('vat.test.encounter')::uuid);raise exception 'Revocation bypass';exception when insufficient_privilege then null;end;
  begin perform public.vat_national_check(current_setting('vat.test.encounter')::uuid);raise exception 'Revocation check bypass';exception when insufficient_privilege then null;end;
+end $$;
+-- Family lookup is purpose-bound, no roster. Active nurse is denied.
+do $$ begin
+ begin perform public.vat_national_family_match('60000000-0000-0000-0000-000000000001');raise exception 'Nurse family match bypass';exception when insufficient_privilege then null;end;
+end $$;
+reset role;
+update public.profiles set role='administrador' where id='10000000-0000-0000-0000-000000000002';
+set role authenticated;
+do $$ begin
+ if (select count(*) from public.vat_national_family_match('60000000-0000-0000-0000-000000000001'))<>1 then raise exception 'Pending family match missing';end if;
+ begin perform public.vat_national_family_match('60000000-0000-0000-0000-000000000002');raise exception 'Unrequested family match';exception when insufficient_privilege then null;end;
 end $$;
 reset role;
 do $$ begin if (select count(*) from vat_national.corrections)<>1 or (select count(*) from vat_national.events where action='clinical_view')<>1 then raise exception 'Audit missing';end if;end $$;
