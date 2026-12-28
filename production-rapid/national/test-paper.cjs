@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),{createClient,ONSITE_VERSION,ONSITE_NOTICE}=require('./client.js');
+const receipt='a0000000-0000-0000-0000-000000000001',enc='b0000000-0000-0000-0000-000000000001',id='30000000-0000-0000-0000-000000000001';
+let context='actor|unit',clock=0,authorized=false,calls=[];
+const client=createClient({context:()=>context,clock:()=>clock,rpc:async(method,p)=>{
+ calls.push([method,p]);if(method==='vat_national_authorize_onsite'){assert.equal(p.p_mode,'papel');assert.equal(p.p_signature,null);assert.equal(p.p_paper_checked,true);assert.equal(p.p_notice_version,ONSITE_VERSION);authorized=true;return {available:true,receipt_id:receipt,encounter_id:enc,ttl_seconds:1200,expires_at:'2026-12-28T15:20:00Z'}}if(method==='vat_national_record'){assert(authorized);return {patient:{id,phone:'private-no-return'},vaccinations:[]}}if(method==='vat_national_revoke_onsite'){authorized=false;return true}throw Error('Unexpected RPC');
+}});
+const args={requestId:receipt,curp:'TEST200101HXXABC00',birth:'2001-01-01',checked:true,acknowledged:true,representative:'titular',signerName:'Ficticio Prueba',mode:'papel',signature:null,paperChecked:true};
+(async()=>{const sql=fs.readFileSync(__dirname+'/consultation-paper-release.sql','utf8');assert(sql.includes(ONSITE_VERSION)&&sql.includes(ONSITE_NOTICE));assert(sql.includes("p_mode<>'papel'"));
+await assert.rejects(client.authorizeOnsite({...args,paperChecked:false}));await assert.rejects(client.authorizeOnsite({...args,mode:'pantalla'}));await assert.rejects(client.read());assert.equal(calls.length,0);
+assert.equal((await client.authorizeOnsite(args)).receipt,receipt);assert.equal((await client.read()).patient.id,id);assert.equal(await client.revokeOnsite(),true);await assert.rejects(client.read());await client.authorizeOnsite(args);clock=1200001;assert(!client.active());clock=0;await client.authorizeOnsite(args);context='other|unit';assert(!client.active());console.log('PASS: paper only, explicit validation, read-only, revocation, expiry and unit/session switch');})().catch(e=>{console.error(e);process.exitCode=1});
