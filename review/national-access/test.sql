@@ -141,4 +141,9 @@ reset role;
 
 \ir test-capture-orders.sql
 
+\ir 014-report-projection-candidate.sql
 \ir test-clinical-issuer.sql
+\ir test-report-projection.sql
+
+\ir test-family-boundaries.sql
+\ir test-clinical-policy-review.sql

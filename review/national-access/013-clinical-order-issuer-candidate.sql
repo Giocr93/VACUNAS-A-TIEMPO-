@@ -4,12 +4,18 @@ alter table vat_national.capture_policies add column clinical_reviewed boolean n
  add column schedule_review_ref text,
  add column vaccine_aliases text[] not null default '{}',
  add column required_prior_dose text,
- add column min_interval_days integer not null default 0 check(min_interval_days>=0);
+ add column min_interval_days integer not null default 0 check(min_interval_days>=0),
+ add column min_age_months integer check(min_age_months>=0),add column max_age_months_exclusive integer check(max_age_months_exclusive>0),
+ add column max_age_months_inclusive integer check(max_age_months_inclusive>=0),add column max_age_extra_days integer check(max_age_extra_days>=0);
 alter table vat_national.capture_orders add column clinical_snapshot text;
 create function vat_national.clinical_key(t text) returns text language sql immutable set search_path='' as $$
  select regexp_replace(lower(translate(coalesce(t,''),'ÁÉÍÓÚÜÑáéíóúüñ','AEIOUUNaeiouun')),'[^a-z0-9]+','','g')
 $$;
 revoke all on function vat_national.clinical_key(text) from public,anon,authenticated;
+create function vat_national.clinical_dose_key(t text) returns text language sql immutable set search_path='' as $$
+ select case vat_national.clinical_key(t) when 'primera' then '1' when 'dosis1' then '1' when '1ra' then '1' when 'segunda' then '2' when 'dosis2' then '2' when '2da' then '2' when 'tercera' then '3' when 'dosis3' then '3' when '3ra' then '3' when 'cuarta' then '4' when 'refuerzo' then '4' when 'dosis4' then '4' when 'r' then '4' when 'unica' then 'u' when 'dosisunica' then 'u' else vat_national.clinical_key(t) end
+$$;
+revoke all on function vat_national.clinical_dose_key(text) from public,anon,authenticated;
 -- The same server-side validation runs at issuance and at commit; no client-reported gate result.
 create function vat_national.check_order_inputs(p_encounter uuid,p_policy uuid,p_inventory text,p_version bigint,p_vial text,p_vial_version bigint)
 returns text language plpgsql security definer set search_path='' as $$
@@ -22,7 +28,7 @@ begin
  if not found then raise exception 'Regla clínica no aprobada';end if;
  select array_agg(distinct vat_national.clinical_key(a)) into aliases from unnest(array_append(r.vaccine_aliases,r.vaccine_code)) a where vat_national.clinical_key(a)<>'';
  select birth_date into b from public.patients where id=pid;
- if b is null or today-b not between r.min_age_days and r.max_age_days then raise exception 'Edad fuera de regla';end if;
+ if b is null or today-b not between r.min_age_days and r.max_age_days or (r.min_age_months is not null and today<(b+make_interval(months=>r.min_age_months))::date) or (r.max_age_months_exclusive is not null and today>=(b+make_interval(months=>r.max_age_months_exclusive))::date) or (r.max_age_months_inclusive is not null and today>(b+make_interval(months=>r.max_age_months_inclusive,days=>coalesce(r.max_age_extra_days,0)))::date) then raise exception 'Edad fuera de regla';end if;
  select * into s from public.sync_records where unit_id=u and entity='inventory' and record_id=p_inventory and version=p_version and not coalesce(deleted,false) for update;
  if not found or s.payload->>'active' is distinct from 'true' or s.payload->>'productCode' is distinct from r.product_code or s.payload->>'dosesPerVial' is distinct from r.doses_per_vial::text or not coalesce(vat_national.clinical_key(s.payload->>'vaccine')=any(aliases),false) then raise exception 'Lote no corresponde a regla o desactualizado';end if;
  if coalesce(s.payload->>'qty','') !~ '^[0-9]{1,9}$' or coalesce(s.payload->>'expiry','') !~ '^\d{4}-\d{2}-\d{2}$' or nullif(btrim(s.payload->>'lot'),'') is null then raise exception 'Inventario inválido';end if;
@@ -42,8 +48,8 @@ begin
    d:=(app->>'application_date')::date;
    if d<b or d>today or nullif(app->>'dose_code','') is null then raise exception 'Antecedente del biológico requiere conciliación';end if;
    if d=today then raise exception 'Biológico ya registrado hoy';end if;
-   if vat_national.clinical_key(app->>'dose_code')=vat_national.clinical_key(r.dose_code) then raise exception 'Dosis ya documentada; requiere otra regla clínica';end if;
-   if r.required_prior_dose is not null and vat_national.clinical_key(app->>'dose_code')=vat_national.clinical_key(r.required_prior_dose) then prev:=greatest(prev,d);end if;
+   if vat_national.clinical_dose_key(app->>'dose_code')=vat_national.clinical_dose_key(r.dose_code) then raise exception 'Dosis ya documentada; requiere otra regla clínica';end if;
+   if r.required_prior_dose is not null and vat_national.clinical_dose_key(app->>'dose_code')=vat_national.clinical_dose_key(r.required_prior_dose) then prev:=greatest(prev,d);end if;
   end if;
  end loop;
  if r.required_prior_dose is not null and (prev is null or today-prev<r.min_interval_days) then raise exception 'Antecedente o intervalo mínimo no comprobado';end if;

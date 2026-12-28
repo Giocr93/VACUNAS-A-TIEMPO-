@@ -178,6 +178,29 @@ def patch(out):
  return '<div class="notice no-print">Revisión de Anexo '+esc(group.toUpperCase())+' · '+new Set(rows.map(it=>String(it.p.id))).size+' pacientes. La vista no es el formato oficial; descarga el RDA Excel para consultar las celdas y la conciliación.</div><div style="overflow:auto"><table><thead><tr><th>Paciente</th><th>CURP</th><th>Biológico</th><th>Dosis</th><th>Fecha</th><th>Lote</th><th>Caducidad</th></tr></thead><tbody>'+rows.map(({p,v})=>'<tr>'+[[p.pat,p.mat,p.name].filter(Boolean).join(' '),p.curp,v.vaccine,v.dose,fmtDate(v.date),v.lot,fmtDate(v.expiry||v.expiration||v.expiryDate||v.caducidad)].map(x=>'<td>'+esc(x||'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }'''+r[b:]
  r=replace_once(r,"function printSelected(savePdf=false){if(!reportAllowed())return;","function printSelected(savePdf=false){if(!reportAllowed())return;if(!['h','g'].includes(window.VAT_CURRENT_FORMAT)){alert('Para el RDA, descarga el Excel generado y revisa la conciliación; la vista preliminar no está habilitada para impresión oficial.');return}")
+ # Scoped national reporting projection kept in memory, never inserted into local patient data.
+ r=replace_once(r,' function appRows(d=dateSel(),own=true){', ''' let nationalReport=null,reportGeneration=0;
+ function reportScope(){const u=curUser();return reportAllowed()&&u?.id?String(u.id)+'|'+unitId():''}
+ function clearNational(){reportGeneration++;nationalReport=null}
+ function reportReady(day){return !!nationalReport&&nationalReport.scope===reportScope()&&nationalReport.date===day&&nationalReport.complete===true}
+ function reportPatients(day=dateSel()){const p=new Map((window.data?.patients||[]).map(x=>[String(x.id),x]));if(reportReady(day))for(const x of nationalReport.own_patients)p.set(String(x.id),x);return [...p.values()]}
+ async function loadNational(day){
+  const scope=reportScope();if(!scope||!window.VATCloud?.configured?.()||!navigator.onLine)throw Error('Informe interunidad requiere conexión y sesión.');
+  const generation=++reportGeneration;nationalReport=null;
+  const cloud=await window.VATCloud.getClient(),res=await cloud.rpc('vat_national_daily_report',{p_date:day});
+  if(generation!==reportGeneration||scope!==reportScope()||day!==dateSel())throw Error('Cambió el corte o la sesión.');
+  const x=res.data;if(res.error||x?.complete!==true||x.date!==day||String(x.unit_id)!==unitId()||!['own_rows','own_patients','unit_rows'].every(k=>Array.isArray(x[k])))throw Error('Conciliación interunidad no disponible o incompleta.');
+  nationalReport={...x,scope};return true;
+ }
+ window.addEventListener('offline',clearNational);window.addEventListener('pagehide',clearNational);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearNational()});
+ function appRows(d=dateSel(),own=true){''')
+ r=replace_once(r,"return (window.data?.vaccinations||[]).filter(v=>String(v.date||'').slice(0,10)===d&&appliedHere(v)&&applicationUnit(v)===unit&&(!own||belongs(v)))","const local=(window.data?.vaccinations||[]).filter(v=>String(v.date||'').slice(0,10)===d&&appliedHere(v)&&applicationUnit(v)===unit&&(!own||belongs(v))&&!v.nationalReport&&v.source!=='national_candidate');const combined=new Map(local.map(v=>[String(v._syncId||v.recordId||v.id),v]));if(reportReady(d))for(const v of nationalReport[own?'own_rows':'unit_rows'])combined.set(String(v._syncId||v.id),v);return [...combined.values()]")
+ r=replace_once(r,'function pFor(v){return (window.data?.patients||[]).find','function pFor(v){return reportPatients(v.date).find')
+ r=r.replace('window.VATRDAmodel.plan(appRows(d,true),window.data?.patients||[],d)','window.VATRDAmodel.plan(appRows(d,true),reportPatients(d),d)').replace('window.VATRDAmodel?.plan(appRows(d,true),window.data?.patients||[],d)','window.VATRDAmodel?.plan(appRows(d,true),reportPatients(d),d)')
+ r=replace_once(r,"function render(key){key=String(key||'06p').toLowerCase();","async function render(key){key=String(key||'06p').toLowerCase();")
+ r=replace_once(r,"if(!reportAllowed()){el.textContent='Unidad o sesión no autorizada.';return}el.innerHTML=","if(!reportAllowed()){el.textContent='Unidad o sesión no autorizada.';return}if(key!=='g'){const d=dateSel();el.textContent='Conciliando aplicaciones de la unidad…';try{await loadNational(d)}catch(e){if(window.VAT_CURRENT_FORMAT===key&&dateSel()===d)el.textContent='No se puede generar el formato: '+e.message;return}if(window.VAT_CURRENT_FORMAT!==key||dateSel()!==d||!reportReady(d))return;}el.innerHTML=")
+ r=replace_once(r,"function printSelected(savePdf=false){if(!reportAllowed())return;","function printSelected(savePdf=false){if(!reportAllowed())return;if(window.VAT_CURRENT_FORMAT==='h'&&!reportReady(dateSel())){alert('Actualiza la conciliación interunidad antes de imprimir.');return}")
+ r=replace_once(r,"appRows,target06};","appRows,target06,loadNational,reportReady,reportPatients};")
  report.write_text(r)
  # Correct the legacy static template URL and label. H/G still need separate filled XLSX work.
  p=out/CHANGED[1];s=p.read_text()
@@ -185,10 +208,17 @@ def patch(out):
  s=s.replace('Descargar Excel fuente','Plantilla Excel con ejemplos (sin llenar)').replace('Descargar Excel original','Plantilla Excel sin llenar').replace('Descargar plantilla Excel','Plantilla Excel sin llenar')
  p.write_text(s)
  shutil.copyfile(beta/'rda-model.js',out/MODULES[0])
+ p=out/MODULES[0];model=p.read_text()
+ model=replace_once(model,'if(known){const opening=dayLocal(known.openedAt);','if(known||v.nationalReport&&vialId&&v.nationalVialOpenedAt){const opening=dayLocal(known?.openedAt||v.nationalVialOpenedAt);')
+ model=replace_once(model,'else if(lot&&inv.length===1&&Number(inv[0].dosesPerVial)===1)','else if(lot&&(v.nationalReport&&Number(v.nationalDosesPerVial)===1||inv.length===1&&Number(inv[0].dosesPerVial)===1))')
+ p.write_text(model)
  s=(beta/'rda-xlsx.js').read_text()
  s=s.replace('RDA_1A_1B_1C_06P_COMBINADO.xlsx','rda_1a_1b_1c_06p_combinado.xlsx').replace('Descargar RDA Excel (BETA)','Descargar RDA Excel (revisión)').replace('Descargar Excel de prueba','Descargar RDA Excel (revisión)')
  s=replace_once(s,'const rows=root.VATOfficialFinal.appRows(day,true),u=root.getCurrentUser?.()||root.currentUser||{}','if(!root.VATOfficialFinal.reportAllowed())throw Error("No hay sesión de unidad autorizada.");if(root.VATOfficialFinal.ambiguousRows(day,true).length)throw Error("Existen aplicaciones sin unidad o vacunador confirmado. Revisa la atribución antes de exportar.");const rows=root.VATOfficialFinal.appRows(day,true),u=root.VATIdentity.current()')
  s=s.replace('const actions=document.querySelector(".vat55-actions");if(!actions','const actions=document.querySelector(".vat55-actions");if(!root.VATOfficialFinal?.reportAllowed?.()||!actions')
+ s=replace_once(s,'const rows=root.VATOfficialFinal.appRows(day,true),u=root.VATIdentity.current()', 'await root.VATOfficialFinal.loadNational(day);const rows=root.VATOfficialFinal.appRows(day,true),u=root.VATIdentity.current()')
+ s=replace_once(s,'M.plan(rows,root.data.patients,day)','M.plan(rows,root.VATOfficialFinal.reportPatients(day),day)')
+ s=replace_once(s,'download(result.bytes,','if(!root.VATOfficialFinal.reportReady(day))throw Error("Cambió la sesión o la fecha; no se descargó el informe.");download(result.bytes,')
  (out/MODULES[1]).write_text(s)
  # Link current native application to actual active unit (not patient registration unit).
  p=out/'module-72-vat-v1931651-clinical-safety-gate.js';s=p.read_text()
