@@ -147,3 +147,5 @@ reset role;
 
 \ir test-family-boundaries.sql
 \ir test-clinical-policy-review.sql
+
+\ir test-history-cut.sql

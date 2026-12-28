@@ -54,3 +54,21 @@ console.log('PASS native clinical gate: blocked invalid registrations, single co
  assert.equal(JSON.stringify(t.data),before,'national evaluation must not modify native data');
  console.log('PASS: native clinical engine scoped to national history and selected vial, no local writes');
 }
+
+{
+ const t=setup(), rule=t.c.VATClinicalSafety.hepBDoseInfo;
+ const reviewed={dose:'Primera',row:{querySelector:()=>({checked:true,dataset:{reviewKey:['',today,t.lot.id,'Primera'].join('|')}})}};
+ const adolescent={birth:dayOff(-12*365-4)},newborn={birth:dayOff(-2)},child={birth:dayOff(-3*365)};
+ assert(!rule(t.lot,adolescent,today,t.row).allowed,'minor requires explicit review');
+ assert.equal(rule(t.lot,adolescent,today,reviewed).mcg,20,'rescue not inferred as pediatric dose');
+ assert(!rule(t.lot,newborn,today,reviewed).allowed,'half dose would miscount 1 mL inventory');
+ t.lot.dosesPerVial=20;t.lot.doseUnitMl=.5;
+ assert.equal(rule(t.lot,newborn,today,reviewed).mcg,10);
+ assert.equal(rule(t.lot,newborn,today,reviewed).units,1);
+ assert.equal(rule(t.lot,adolescent,today,reviewed).units,2);
+ assert(!rule(t.lot,newborn,today,{...reviewed,dose:'Dosis cero'}).allowed,'special neonatal protocol not auto authorized');
+ assert(!rule(t.lot,child,today,reviewed).allowed);
+ assert(!rule(t.lot,{birth:'2026-02-30'},today,reviewed).allowed);
+ assert(!rule({...t.lot,productCode:''},adolescent,today,reviewed).allowed);
+ console.log('PASS: HepB presentation, verified adolescent review, neonatal exception hold and volume inventory.');
+}

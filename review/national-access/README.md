@@ -67,3 +67,7 @@ Bloque 1: consentimiento explícito por paciente, búsqueda puntual y consulta c
 
 ### Retiro independiente del portal familiar anterior (017)
 Aplicado en producción: 71 accesos antiguos desactivados y conservados, cinco vínculos aprobados de VAT Familias intactos. Los RPC de recuperación e ingreso por folio/token se revocaron; las rutas de cuenta familiar y solicitud de vinculación conservan permiso. El QR interno nuevo no concede autorización de consulta nacional. No hubo eliminación de registros. La corrección de interfaz se integra separadamente de las migraciones nacionales pendientes.
+
+### Revisión HepB y comprobación de corte histórico (28-dic)
+- La candidata elimina el supuesto automático de 10 µg en todos los menores de 18 años: distingue producto explícito, rescate a partir de 11 años, confirmación profesional vinculada al paciente/fecha/lote/dosis para menores, y ventana neonatal habitual. No autoriza dosis cero ni casos especiales fuera de la ventana sin protocolo validado; exige unidades de inventario compatibles para media dosis. Fuentes PVU 2026 pp.37 y 44. No se activa ninguna política nacional ni se altera el motor publicado; falta validación clínica/institucional y revisión de captura rápida.
+- 018 añade preflight privado de conciliación previa al corte, sin datos personales, mutaciones ni reclasificación automática. Bloquea si existen aplicaciones sin correspondencia demostrable; las pruebas sintéticas verifican bloqueo y conservación. Debe ejecutarse durante el corte coordinado tras 009 y antes de habilitar la nueva interfaz. 

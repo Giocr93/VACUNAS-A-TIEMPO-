@@ -8,6 +8,8 @@ manifest=json.loads(Path(__file__).with_name('snapshot.json').read_text())
 changed={'index.html','vacunas_a_tiempo.html','service-worker.js','version.json','js/modules/module-100-vat-v2349-core-recovery.js','js/modules/module-57-vat-v193151-curp-provisional.js','js/modules/module-85-vat-v232-flow-audit-fixes.js'}
 from patch_portal_retirement import MODULES as PORTAL_MODULES
 changed.update('js/modules/'+m for m in PORTAL_MODULES)
+from patch_hepb_review import MODULES as HEPB_MODULES
+changed.update("js/modules/"+m for m in HEPB_MODULES)
 from patch_clinical_safety import MODULES
 changed.update('js/modules/'+m for m in MODULES)
 added={'Vacunas_a_Tiempo.html','js/modules/module-107-vat-rapid-production.js','js/modules/module-118-vat-national-access.js'}
