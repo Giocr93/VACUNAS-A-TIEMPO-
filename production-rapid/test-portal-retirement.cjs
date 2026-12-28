@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const dist=process.argv[2]||'dist',modules=path.join(dist,'js/modules');
+const stub=fs.readFileSync(path.join(modules,'module-28-vat-v19291-family-portal.js'),'utf8');
+const core=fs.readFileSync(path.join(modules,'module-01.js'),'utf8');
+const p={id:'p1',curp:'PRIVATE',birth:'2020-01-01'},g={id:'g1',_globalReference:true};
+let unit='u1',identity=true,callback,redirect='',cleaned=false,cleared=false;
+const w={VATUnitContext:{ready:()=>true,currentUnit:()=>unit,identityUnit:()=>unit},VATIdentity:{current:()=>identity?{id:'staff'}:null},VAT:{getPatientById:id=>[p,g].find(x=>x.id===id)},document:{readyState:'loading',addEventListener:(name,cb)=>callback=cb},location:{hash:'#familia=abc&token=secret',search:'',pathname:'/',replace:url=>redirect=url},history:{replaceState:()=>cleaned=true},sessionStorage:{removeItem:()=>cleared=true}};
+const ctx=vm.createContext({window:w,URLSearchParams,data:{patients:[p,g],vaccinations:[]}});
+vm.runInContext(stub,ctx);callback();assert.equal(redirect,'https://vacunasatiempofamilias.netlify.app/');assert.ok(cleaned&&cleared);
+vm.runInContext(core.slice(core.indexOf('function qrChecksum'),core.indexOf('function makeQR')),ctx);
+const qr=w.VATFamilyPortal.getUnifiedQrPayload('p1');assert.match(qr,/^VAT3\|u1\|p1\|/);assert.ok(!qr.includes('PRIVATE'));assert.equal(ctx.parsePatientQR(qr),p);
+assert.equal(w.VATFamilyPortal.getUnifiedQrPayload('g1'),'');unit='u2';assert.throws(()=>ctx.parsePatientQR(qr));unit='u1';identity=false;assert.throws(()=>ctx.parsePatientQR(qr));assert.equal(w.VATFamilyPortal.getUnifiedQrPayload('p1'),'');identity=true;assert.throws(()=>ctx.parsePatientQR('https://old.example/#familia=abc'));assert.throws(()=>ctx.parsePatientQR(qr+'x'));assert.ok(!stub.includes('family_portal_get'));
+console.log('PASS: legacy redirect strips credentials; QR local, scope checked, no demographics or bearer token.');
