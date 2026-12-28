@@ -48,6 +48,21 @@ function cartillaEvidence(record,on,history,engine){
  // Show positive documentary dates only. No complete badge, risk advice or prescription.
  return {excluded:record.vaccinations.length-rows.length,stages:(evidence.stageReports||[]).map(s=>({label:s.label,active:s.active,groups:(s.groups||[]).filter(g=>g.dates?.length).map(g=>({label:g.label,dates:g.dates}))}))};
 }
+// Native clinical preflight is read-only and consumes the national record, never local data.
+function clinicalPreflight(record,option,vialId,engine,on){
+ if(!engine?.gate||!engine?.family||!record?.patient?.id||!option?.lot)return {ok:false,errors:[{message:'Motor clínico o datos no disponibles.'}]};
+ const family=engine.family(option.vaccine);
+ if(!family)return {ok:false,errors:[{message:'Biológico sin equivalencia clínica reconocida.'}]};
+ const relevant=record.vaccinations.filter(v=>engine.family(v.vaccine_code)===family);
+ if(relevant.some(v=>v.warning||!/^\d{4}-\d{2}-\d{2}$/.test(v.application_date||'')||!v.dose_code))return {ok:false,errors:[{message:'Conciliar antecedentes de este biológico antes de registrar.'}]};
+ const pt={id:record.patient.id,birth:record.patient.birth_date,sex:record.patient.sex};
+ const records=relevant.map(v=>({patientId:pt.id,vaccine:v.vaccine_code,dose:v.dose_code,date:v.application_date}));
+ const lot={...option.lot},row={mode:'current',vaccine:option.vaccine,dose:option.dose,route:option.route,site:option.site,date:on};
+ const vials=(option.vials||[]).filter(v=>v.inventoryId===lot.id&&v.lot===lot.lot&&v.vaccine===lot.vaccine&&String(v.id)===String(vialId));
+ const result=engine.gate({patient:pt,row,lot,batch:[row],records,vials,selectedVialId:vialId});
+ if(result.units!==Number(option.stock_units))return {ok:false,errors:[{message:'Presentación o unidades no coinciden con la regla aprobada.'}]};
+ return result;
+}
 function createClient({rpc,context,clock=()=>Date.now()}){
  let generation=0,active=null;
  function close(){generation++;active=null}
@@ -90,6 +105,17 @@ function createClient({rpc,context,clock=()=>Date.now()}){
   }catch(e){if(gen===generation)close();throw e}
  }
  async function check(){const a=current();if(!a)return false;const gen=generation;try{if(await call('vat_national_check',{p_encounter:a.id},a.scope,gen)!==true)throw Error('Autorización no vigente.');return !!current()}catch(_){if(gen===generation)close();return false}}
+ async function clinicalOptions(){
+  const a=current();if(!a)throw Error('Consulta cerrada.');const gen=generation;
+  const r=await call('vat_national_clinical_options',{p_encounter:a.id},a.scope,gen);
+  return current()&&r?.enabled===true&&Array.isArray(r.options)?r:{enabled:false,options:[]};
+ }
+ async function issueOrder(request,option,vial,review,consent,confirmed){
+  const a=current();if(!a||!UUID.test(request||'')||!UUID.test(option?.policy_id||'')||confirmed!==true||!/^[-_A-Za-z0-9]{12,160}$/.test(review||'')||!/^[-_A-Za-z0-9]{12,160}$/.test(consent||''))throw Error('Completa la revisión clínica y consentimiento del procedimiento.');
+  const gen=generation;
+  const id=await call('vat_national_issue_order',{p_encounter:a.id,p_request:request,p_policy:option.policy_id,p_inventory:option.inventory_id,p_version:option.inventory_version,p_vial:vial?.id||null,p_vial_version:vial?.version??null,p_review:review,p_consent:consent,p_confirmed:true},a.scope,gen);
+  if(id!==request||!current())throw Error('No se confirmó la orden.');return id;
+ }
  async function captureOrders(){
   const a=current();if(!a)throw Error('Consulta cerrada.');
   const gen=generation;
@@ -109,9 +135,9 @@ function createClient({rpc,context,clock=()=>Date.now()}){
   close();const key=scope(),gen=generation;
   return await call('vat_national_consent_by_identity',{...identity(curp,birth),p_granted:granted,p_notice:'vat-national-draft-1',p_evidence:evidence,p_representative:representative},key,gen);
  }
- return {find,read,check,consent,authorizeOnsite,revokeOnsite,captureOrders,commitOrder,close,active:()=>!!current()};
+ return {find,read,check,consent,authorizeOnsite,revokeOnsite,clinicalOptions,issueOrder,captureOrders,commitOrder,close,active:()=>!!current()};
 }
-if(typeof module==='object'&&module.exports){module.exports={createClient,identity,reconcileHistory,cartillaEvidence,validSignature,ONSITE_NOTICE,ONSITE_VERSION};return}
+if(typeof module==='object'&&module.exports){module.exports={createClient,identity,reconcileHistory,cartillaEvidence,clinicalPreflight,validSignature,ONSITE_NOTICE,ONSITE_VERSION};return}
 if(!root.document)return;
 const doc=root.document;
 function context(){
@@ -206,7 +232,37 @@ function open(){
   // Never fall back to native local capture or invent an order when the service is unavailable.
   const block=el('details');block.append(el('summary','Registrar vacuna en esta unidad'),el('p','Solo órdenes clínicas ya revisadas y con consentimiento del procedimiento. El registro usa el lote y el frasco de esta unidad; no crea otra ficha.'));
   const msg=el('p'),list=el('div'),load=el('button','Consultar órdenes autorizadas');load.type='button';load.className='btn secondary';
-  block.append(load,msg,list);result.append(block);
+  const prepare=el('button','Evaluar y preparar orden clínica');prepare.type='button';prepare.className='btn secondary';
+  const preparation=el('div');block.append(prepare,preparation,load,msg,list);result.append(block);
+  prepare.onclick=async()=>{
+   if(!inView()||loading)return;loading=true;prepare.disabled=true;preparation.replaceChildren(el('p','Consultando reglas y lotes…'));
+   try{
+    const response=await client.clinicalOptions();if(!inView())return;preparation.replaceChildren();
+    if(!response.enabled||!response.options.length){preparation.append(el('p','No hay reglas clínicas habilitadas para esta atención.'));return;}
+    for(const opt of response.options){
+     const box=el('details');box.append(el('summary',opt.vaccine+' · '+opt.dose+' · Lote '+opt.lot.lot),el('p',opt.route+' · '+opt.site+' · '+opt.stock_units+' unidad(es) de inventario'));
+     const vial=el('select');vial.append(new Option('Seleccionar frasco abierto',''));for(const v of opt.vials||[])vial.append(new Option(v.id+' · '+v.remaining+' unidad(es)',v.id));if(Number(opt.lot.dosesPerVial)>1)box.append(vial);
+     const review=el('input'),consent=el('input');for(const [input,label] of [[review,'Referencia de revisión clínica'],[consent,'Referencia de consentimiento del procedimiento']]){input.autocomplete='off';input.maxLength=160;const l=el('label',label);l.append(input);box.append(l)}
+     const check=el('input');check.type='checkbox';const label=el('label');label.append(check,doc.createTextNode(' Revisé cartilla, antecedentes, contraindicaciones y advertencias; verifiqué consentimiento del procedimiento.'));
+     const btn=el('button','Validar y emitir orden'),feedback=el('p');btn.type='button';btn.className='btn primary';box.append(label,btn,feedback);preparation.append(box);
+     let request=null,lastKey='';
+     btn.onclick=async()=>{
+      if(loading||!inView()||!check.checked)return;loading=true;btn.disabled=true;
+      try{
+       const d=new Date(),on=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+       const result=clinicalPreflight(record,opt,vial.value,root.VATClinicalSafety,on);
+       if(!result.ok){feedback.textContent=(result.errors||[]).map(e=>e.message).join(' · ');return}
+       const warnings=(result.warnings||[]).map(e=>e.message).join(' · ');
+       if(warnings&&!root.confirm(warnings+' ¿Confirmas la revisión profesional?'))return;
+       const key=JSON.stringify([vial.value,review.value,consent.value]);if(key!==lastKey){request=root.crypto.randomUUID();lastKey=key}
+       await client.issueOrder(request,opt,(opt.vials||[]).find(v=>v.id===vial.value),review.value,consent.value,true);
+       if(inView()){feedback.textContent='Orden registrada. Consulta el folio antes de registrar la aplicación.';btn.disabled=true;}
+      }catch(_){if(inView())feedback.textContent='No fue posible emitir la orden. Verifica antecedentes, regla y lote.'}
+      finally{loading=false;if(inView())btn.disabled=false}
+     };
+    }
+   }catch(_){if(inView())preparation.replaceChildren(el('p','Evaluación no disponible.'))}finally{loading=false;if(inView())prepare.disabled=false}
+  };
   let loading=false;
   const inView=()=>valid()&&client.active()&&block.isConnected;
   load.onclick=async()=>{

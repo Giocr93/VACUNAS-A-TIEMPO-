@@ -140,3 +140,5 @@ reset role;
 \ir test-onsite.sql
 
 \ir test-capture-orders.sql
+
+\ir test-clinical-issuer.sql

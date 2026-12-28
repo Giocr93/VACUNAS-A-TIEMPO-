@@ -40,3 +40,17 @@ function setup(){
  const t=setup();t.setMode('after');t.c.vatV165Save();assert.equal(t.data.vaccinations.length,1);assert.equal(t.lot.qty,9);assert.equal(t.vial.remaining,4);assert.equal(t.saved().vaccinations.length,1);
 }
 console.log('PASS native clinical gate: blocked invalid registrations, single consumption, duplicate guard, rollback and postcommit recovery.');
+{
+ const t=setup();
+ const {clinicalPreflight}=require('../review/national-access/client.js');
+ const record={patient:{id:'national-patient',birth_date:'1990-01-01'},vaccinations:[]};
+ const opt={vaccine:'Hepatitis B',dose:'Primera',route:'Intramuscular',site:'Región deltoidea derecha',stock_units:1,lot:t.lot,vials:[{...t.vial,lot:t.lot.lot,vaccine:t.lot.vaccine}]};
+ const before=JSON.stringify(t.data);
+ assert(clinicalPreflight(record,opt,'V',t.c.VATClinicalSafety,today).ok);
+ assert(!clinicalPreflight(record,{...opt,route:'Oral'},'V',t.c.VATClinicalSafety,today).ok);
+ assert(!clinicalPreflight(record,opt,'',t.c.VATClinicalSafety,today).ok);
+ record.vaccinations.push({vaccine_code:'Hepatitis B',dose_code:'Primera',application_date:today});
+ assert(!clinicalPreflight(record,opt,'V',t.c.VATClinicalSafety,today).ok);
+ assert.equal(JSON.stringify(t.data),before,'national evaluation must not modify native data');
+ console.log('PASS: native clinical engine scoped to national history and selected vial, no local writes');
+}

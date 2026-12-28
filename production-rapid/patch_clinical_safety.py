@@ -34,6 +34,7 @@ if(!usable(trial,x,new Date())){msg.textContent='El frasco no tiene vigencia uti
 const committed=data.openVials.filter(v=>String(v.inventoryId)===String(x.id)&&v.status==='open').reduce((n,v)=>n+Number(v.remaining),0);
 if(!Number.isFinite(committed)||!Number.isInteger(initial)||initial>Number(x.dosesPerVial||1)||initial<1)""")
     s=once(s,"const st=state(v);if(v.status!=='open'||Number(v.remaining||0)<=0||st.text.indexOf('Vencido')===0||st.text==='Desechado'||st.text==='Agotado')","if(!usable(v,inv(v.inventoryId),new Date()))")
+    s=once(s,'policy,state,availableVials,consumeVial','policy,state,usable,availableVials,consumeVial')
     p.write_text(s)
     p=folder/MODULES[1];s=p.read_text();a=s.index('function patch(){');b=s.index("if(typeof window.vatV192AssistRow",a)
     s=s[:a]+"function patch(){// El núcleo clínico es el único responsable del guardado y consumo.\n"+s[b:];p.write_text(s)
@@ -72,4 +73,12 @@ function activeVials(lot,date){
    // UI failures after a confirmed write must never trigger a rollback.
    snapshot.committed=true;""")
     s=once(s,"}catch(err){console.error('[Clinical Safety Gate] commit cancelado',err);showErrors(msg,[{message:`No se guardó la aplicación: ${err.message||err}`}]);}", """}catch(err){console.error('[Clinical Safety Gate]',err);if(snapshot.committed){msg.textContent='Registro local guardado; revisa el expediente.';return true}for(const [x,prior] of [...snapshot.lots,...snapshot.vials]){for(const k of Object.keys(x))if(!(k in prior))delete x[k];Object.assign(x,prior)}window.data.vaccinations.splice(0,window.data.vaccinations.length,...snapshot.vaccinations);window.data.openVialAudit=snapshot.audit;showErrors(msg,[{message:`No se guardó la aplicación: ${err.message||err}`}]);return false}""")
+    # Explicit scope for national preflight; native behavior is unchanged by default.
+    s=once(s,'function childTiming(patient,row){','function childTiming(patient,row,records=window.data?.vaccinations||[]){')
+    s=once(s,'apps=(window.data?.vaccinations||[]).filter','apps=records.filter')
+    s=once(s,'function existingSameDay(patientId,vaccine,date){return (window.data?.vaccinations||[]).filter','function existingSameDay(patientId,vaccine,date,records=window.data?.vaccinations||[]){return records.filter')
+    s=once(s,'for(const t of childTiming(patient,row))','for(const t of childTiming(patient,row,ctx.records))')
+    s=once(s,'existingSameDay(patient.id,row.vaccine,row.date)','existingSameDay(patient.id,row.vaccine,row.date,ctx.records)')
+    s=once(s,'const vials=activeVials(lot,row.date).filter','const vials=(ctx.vials===undefined?activeVials(lot,row.date):ctx.vials.filter(v=>window.VATOpenVials?.usable?.(v,lot,new Date()))).filter')
+    s=once(s,"const chosen=row.row?.querySelector?.('.vat-safety-vial, .vat-open-vial-select')?.value||'';","const chosen=ctx.selectedVialId||row.row?.querySelector?.('.vat-safety-vial, .vat-open-vial-select')?.value||'';")
     p.write_text(s)
