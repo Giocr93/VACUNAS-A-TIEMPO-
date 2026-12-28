@@ -25,12 +25,12 @@ begin
  if b is null or today-b not between r.min_age_days and r.max_age_days then raise exception 'Edad fuera de regla';end if;
  select * into s from public.sync_records where unit_id=u and entity='inventory' and record_id=p_inventory and version=p_version and not coalesce(deleted,false) for update;
  if not found or s.payload->>'active' is distinct from 'true' or s.payload->>'productCode' is distinct from r.product_code or s.payload->>'dosesPerVial' is distinct from r.doses_per_vial::text or not coalesce(vat_national.clinical_key(s.payload->>'vaccine')=any(aliases),false) then raise exception 'Lote no corresponde a regla o desactualizado';end if;
- if coalesce(s.payload->>'qty','') !~ '^[0-9]{1,9}$' or coalesce(s.payload->>'expiry','') !~ '^\\d{4}-\\d{2}-\\d{2}$' or nullif(btrim(s.payload->>'lot'),'') is null then raise exception 'Inventario inválido';end if;
+ if coalesce(s.payload->>'qty','') !~ '^[0-9]{1,9}$' or coalesce(s.payload->>'expiry','') !~ '^\d{4}-\d{2}-\d{2}$' or nullif(btrim(s.payload->>'lot'),'') is null then raise exception 'Inventario inválido';end if;
  if (s.payload->>'qty')::numeric<r.stock_units or (s.payload->>'expiry')::date<today then raise exception 'Lote vencido o sin saldo';end if;
  if r.doses_per_vial>1 then
   select * into v from public.sync_records where unit_id=u and entity='openVials' and record_id=p_vial and version=p_vial_version and not coalesce(deleted,false) for update;
   if not found or v.payload->>'status' is distinct from 'open' or nullif(s.payload->>'id','') is null or v.payload->>'inventoryId' is distinct from s.payload->>'id' or v.payload->>'lot' is distinct from s.payload->>'lot' or v.payload->>'vaccine' is distinct from s.payload->>'vaccine' then raise exception 'Frasco no corresponde';end if;
-  if coalesce(v.payload->>'remaining','') !~ '^[0-9]{1,9}$' or coalesce(v.payload->>'openedAt','') !~ '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$' or coalesce(v.payload->>'policyHours','') !~ '^[0-9]{1,6}(\\.[0-9]{1,3})?$' then raise exception 'Frasco inválido';end if;
+  if coalesce(v.payload->>'remaining','') !~ '^[0-9]{1,9}$' or coalesce(v.payload->>'openedAt','') !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$' or coalesce(v.payload->>'policyHours','') !~ '^[0-9]{1,6}(\.[0-9]{1,3})?$' then raise exception 'Frasco inválido';end if;
   opened:=(v.payload->>'openedAt')::timestamptz;deadline:=least(opened+make_interval(secs=>(r.max_open_hours*3600)::double precision),opened+make_interval(secs=>((v.payload->>'policyHours')::numeric*3600)::double precision));
   if nullif(v.payload->>'manualUseBy','') is not null then deadline:=least(deadline,(v.payload->>'manualUseBy')::timestamptz);end if;
   if opened>clock_timestamp() or deadline<=clock_timestamp() or (v.payload->>'remaining')::numeric not between r.stock_units and r.doses_per_vial then raise exception 'Frasco vencido o insuficiente';end if;
@@ -38,7 +38,7 @@ begin
  h:=public.vat_national_record(p_encounter);
  for app in select value from jsonb_array_elements((h->'vaccinations')||(h->'sync_vaccinations')) loop
   if vat_national.clinical_key(app->>'vaccine_code')=any(aliases) then
-   if coalesce(app->>'application_date','') !~ '^\\d{4}-\\d{2}-\\d{2}$' then raise exception 'Antecedente del biológico requiere conciliación';end if;
+   if coalesce(app->>'application_date','') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'Antecedente del biológico requiere conciliación';end if;
    d:=(app->>'application_date')::date;
    if d<b or d>today or nullif(app->>'dose_code','') is null then raise exception 'Antecedente del biológico requiere conciliación';end if;
    if d=today then raise exception 'Biológico ya registrado hoy';end if;
