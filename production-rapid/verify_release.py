@@ -23,6 +23,16 @@ changed.update('js/modules/'+m for m in CARTILLA_CHANGED)
 from patch_census import MODULES as CENSUS_MODULES,CHANGED as CENSUS_CHANGED
 added.update('js/modules/'+m for m in CENSUS_MODULES)
 changed.update('js/modules/'+m for m in CENSUS_CHANGED)
+from patch_winter_formats import TEMPLATE
+added.add(TEMPLATE)
+# Public asset has no source records, macros, shared strings or external relations.
+import zipfile,xml.etree.ElementTree as ET
+with zipfile.ZipFile(out/TEMPLATE) as z:
+    assert set(z.namelist())=={'[Content_Types].xml','_rels/.rels','xl/workbook.xml','xl/_rels/workbook.xml.rels','xl/worksheets/sheet1.xml','xl/worksheets/_rels/sheet1.xml.rels','xl/drawings/drawing1.xml','xl/drawings/_rels/drawing1.xml.rels','xl/media/logo.png','xl/styles.xml','xl/theme/theme1.xml'}
+    ns={'s':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+    doc=ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
+    assert all(not list(c) for r in doc.findall('s:sheetData/s:row',ns) if 16<=int(r.attrib['r'])<=35 for c in r.findall('s:c',ns))
+    assert len(ET.fromstring(z.read('xl/workbook.xml')).findall('s:sheets/s:sheet',ns))==1
 actual={p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()}
 assert actual==set(manifest)|added, (actual-set(manifest)-added,set(manifest)-actual)
 for p,h in manifest.items():
@@ -31,19 +41,19 @@ for p,h in manifest.items():
 html=(out/'index.html').read_text()
 for alias in ('Vacunas_a_Tiempo.html','vacunas_a_tiempo.html'):
     assert (out/alias).read_text()==html
-assert html.count('module-57-vat-v193151-curp-provisional.js?v=2.3.4.42')==1
+assert html.count('module-57-vat-v193151-curp-provisional.js?v=2.3.4.43')==1
 assert "classList.contains('vat-rapid-new'))return ''" in (out/'js/modules/module-57-vat-v193151-curp-provisional.js').read_text()
-assert html.count('module-107-vat-rapid-production.js?v=2.3.4.42')==1
+assert html.count('module-107-vat-rapid-production.js?v=2.3.4.43')==1
 for m in (*HISTORY_MODULES,*FORMAT_MODULES,*FORMAT_CHANGED,*CARTILLA_CHANGED,*CENSUS_MODULES,*CENSUS_CHANGED,"module-118-vat-national-access.js"):
-    assert html.count(m+"?v=2.3.4.42")==1
-    assert m+"?v=2.3.4.42" in (out/"service-worker.js").read_text()
-assert html.count('module-85-vat-v232-flow-audit-fixes.js?v=2.3.4.42')==1
-assert 'module-85-vat-v232-flow-audit-fixes.js?v=2.3.4.42' in (out/'service-worker.js').read_text()
-assert "service-worker.js?v=2.3.4.42" in html
+    assert html.count(m+"?v=2.3.4.43")==1
+    assert m+"?v=2.3.4.43" in (out/"service-worker.js").read_text()
+assert html.count('module-85-vat-v232-flow-audit-fixes.js?v=2.3.4.43')==1
+assert 'module-85-vat-v232-flow-audit-fixes.js?v=2.3.4.43' in (out/'service-worker.js').read_text()
+assert "service-worker.js?v=2.3.4.43" in html
 assert "vatDemoEnter" not in html and "beta-demo-data.js" not in html
-assert "const CACHE_NAME='vat-v2.3.4.42'" in (out/'service-worker.js').read_text()
-assert "const VERSION='2.3.4.42'" in (out/'js/modules/module-100-vat-v2349-core-recovery.js').read_text()
-assert json.loads((out/'version.json').read_text())['version']=='2.3.4.42'
+assert "const CACHE_NAME='vat-v2.3.4.43'" in (out/'service-worker.js').read_text()
+assert "const VERSION='2.3.4.43'" in (out/'js/modules/module-100-vat-v2349-core-recovery.js').read_text()
+assert json.loads((out/'version.json').read_text())['version']=='2.3.4.43'
 print('PASS: pinned assets, unchanged auth/cloud/sync; allowlisted clinical modules, consistent version and entry URLs, no demo files.')
 
 
