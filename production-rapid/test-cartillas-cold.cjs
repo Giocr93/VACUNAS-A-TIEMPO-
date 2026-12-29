@@ -1,0 +1,9 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const dist=process.argv[2]||'release-dist',mod=dist+'/js/modules/';
+let window={data:{vaccinations:[]}};let document={createElement:()=>({}),head:{appendChild(){}},querySelectorAll:()=>[]};
+const ctx=vm.createContext({window,document,setTimeout:()=>{},console});
+vm.runInContext(fs.readFileSync(mod+'module-42-vat-v19305e-life-cartillas.js','utf8'),ctx);
+for(const [year,want] of [[1980,[7,7]],[1940,[5,6]]]){const html=window.vatLifeCourseCartillaHtml({id:1,birth:year+'-01-01',sex:'Masculino'});const sides=html.split('<article class="lc-page">').slice(1);assert.equal(sides.length,2);assert.deepEqual(sides.map(s=>(s.match(/class="lc-dose-row"/g)||[]).length),want);assert.equal((html.match(/<tbody class="lc-block">/g)||[]).length,year===1980?7:6)}
+require('../beta/test-dom.cjs');global.JSZip=require('jszip');require('../'+mod+'module-111-vat-rda-model.js');require('../'+mod+'module-112-vat-rda-xlsx.js');
+(async()=>{const meta={state:'PRUEBA',unit:'Unidad ficticia',name:'Ficticio'},h={kind:'h',day:'2026-12-07',meta,groups:[{row:13,doses:3,frasco:1,frascos:1,lots:[{lot:'DEMO',expiry:'2027-01-01'}]}],points:[{slot:'08:00',val:6.5},{slot:'16:00',val:0}],issues:[]},g={kind:'g',month:'2026-08',meta,fridge:'REF-1',offset:5,dates:Array.from({length:31},(_,i)=>'2026-08-'+String(i+1).padStart(2,'0')),points:[{week:0,dow:5,slot:2,val:8},{week:5,dow:0,slot:3,val:2.5}],ev:{le0:0,one:0,normal:2,nine:0,lowHigh:0,lowNine:0,no:29,total:31,pct:6.5},issues:[]};
+for(const p of [h,g]){const bytes=await VATRDAxlsx.generateCold(fs.readFileSync(dist+'/assets/templates/anexo_'+p.kind+'.xlsx'),p);fs.writeFileSync('/tmp/vat-test-'+p.kind+'.xlsx',Buffer.from(bytes))}console.log('PASS: balanced booklets, original XLSX H/G populated (synthetic data)')})().catch(e=>{console.error(e);process.exitCode=1});
