@@ -2,6 +2,7 @@
 const X=require('xml-js');
 class N{
  constructor(raw,doc,parent){this.raw=raw;this.d=doc||this;this.parentNode=parent;this.k=(raw.elements||[]).map(x=>new N(x,this.d,this))}
+ cloneNode(deep=false){const raw=deep?this.serialize():{...this.raw,elements:[]};return new N(JSON.parse(JSON.stringify(raw)),this.d)}
  get children(){return this.k.filter(n=>n.raw.type==='element')}
  get documentElement(){return this.children[0]}
  get firstChild(){return this.k[0]}
@@ -28,3 +29,4 @@ class N{
 }
 global.DOMParser=class{parseFromString(s){return new N(X.xml2js(s,{compact:false}))}};
 global.XMLSerializer=class{serializeToString(d){return X.js2xml(d.serialize(),{compact:false})}};
+

@@ -35,7 +35,7 @@ const node=(tag,text)=>{let e=document.createElement(tag);if(text!==undefined)e.
 const button=(label,fn)=>{let b=node('button',label);b.type='button';b.className='btn secondary';b.onclick=fn;return b};
 let mode=null, generation=0, pending=null;
 const catalogKey=u=>'vat_address_catalog_v1:'+encodeURIComponent(u);
-function catalogFor(u,storage=localStorage,legacy=window.data?.rapidNeighborhoodCatalogByUnit){if(!u)return [];try{const x=JSON.parse(storage.getItem(catalogKey(u))||'null');if(x?.version===1&&x.unitId===u)return entries(x.colonies)}catch{}return defaults(u,legacy).colonies}
+function catalogFor(u,storage=localStorage,legacy=window.data?.rapidNeighborhoodCatalogByUnit){if(!u)return [];try{const x=JSON.parse(storage.getItem(catalogKey(u))||'null');if(x?.version===1&&x.unitId===u)return entries(x.colonies)}catch{}const fallback=defaults(u,legacy).colonies;if(fallback.length)return fallback;const ctx=globalThis.window?.VATUnitContext,identity=globalThis.window?.VATIdentity?.current?.();const name=catalogNorm(ctx?.identityUnitName?.(identity)||identity?.unitName||identity?.unit);return String(ctx?.currentUnit?.()||'')===String(u)&&/^(CENTRO DE SALUD |C S |CS )?VENUSTIANO CARRANZA$/.test(name)?entries(colonyTemplate.map(name=>({name,aliases:seedAliases[catalogNorm(name)]||[]}))):[]}
 function writeCatalog(u,items,storage=localStorage){if(!u)throw Error('Unidad no disponible');storage.setItem(catalogKey(u),JSON.stringify({version:1,unitId:u,colonies:entries(items)}))}
 function parseCatalog(txt){let items=[];for(const line of String(txt).split(/\r?\n/).filter(x=>x.trim())){const [name,...rest]=line.split('|');items=upsert(items,'',name,rest.join('|').split(',').map(x=>x.trim()).filter(Boolean))};return items}
 function entityCode(label){return Object.keys(birthEntities).find(k=>norm(birthEntities[k])===norm(label))||'XX'}
@@ -54,6 +54,17 @@ function field(id){return $(id)?.closest('.field')}
 function css(){if($('vatRapidProductionStyle'))return;let s=node('style');s.id='vatRapidProductionStyle';s.textContent=`
 #view.vat-rapid-new #vatCurpCalcBox{display:none!important}.vr-curp-actions,.vr-colony-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;align-items:center}.vr-curp-actions output{flex-basis:100%;font-size:13px}.vr-colonies{max-height:200px;overflow:auto;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#18394b}.vr-colonies>div{padding:9px;cursor:pointer}.vr-colonies [aria-selected=true]{background:#e6f2fa}.vr-catalog-dialog{max-width:min(620px,94vw);max-height:90vh;box-sizing:border-box;padding:16px;border:1px solid #cbd5e1;border-radius:14px}.vr-catalog-dialog textarea{width:100%;box-sizing:border-box;display:block;margin-bottom:8px;font-size:16px}.vr-catalog-dialog::backdrop{background:#0f172a99}
 #vatRapidEntry{border-radius:10px;white-space:nowrap}
+#vatMobileNav{display:none}
+@media(max-width:720px){
+#app:not(.hidden) #vatMobileNav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;z-index:900;background:#075f8f;border-top:1px solid #cbd5e1;padding:5px 4px calc(5px + env(safe-area-inset-bottom,0px));gap:3px;min-height:62px}
+#vatMobileNav button{font-size:11px;line-height:1.2;white-space:normal;min-width:0;border:0;color:white;background:transparent;padding:7px 2px;border-radius:8px}
+#vatMobileNav button[aria-current="page"]{background:#ffffff29;font-weight:700}
+#vatMobileNav button span{display:block;font-size:20px;margin-bottom:3px}
+#app:has(#vatMobileNav) .main{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))!important}
+#app:has(#vatMobileNav) .side:not(.vat-mobile-menu-open) #nav{display:none!important}
+#app .side.vat-mobile-menu-open{display:flex!important}
+}
+@media print{#vatMobileNav{display:none!important}}
 #view.vat-rapid-production> :not(#vatRapidProductionPanel):not(#vatPatientRegistration){display:none!important}
 #view.vat-rapid-production:not(.vat-rapid-new)>#vatPatientRegistration{display:none!important}
 #view.vat-rapid-production #vatRapidProductionPanel,#view.vat-rapid-production #vatPatientRegistration{max-width:960px;margin:10px auto;width:100%;box-sizing:border-box;border-radius:16px;padding:clamp(14px,2.5vw,24px)}
@@ -64,6 +75,7 @@ function css(){if($('vatRapidProductionStyle'))return;let s=node('style');s.id='
 #vatRapidProductionPanel .vr-results button{text-align:left;white-space:normal;padding:11px;border-radius:10px}
 #view.vat-rapid-new #vatPatientRegistration>.two{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}
 #view.vat-rapid-new #vatPatientRegistration>.two>div:not(.field){display:contents}
+.vr-form-grid{display:grid;gap:10px;margin:10px 0}.vr-curp-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;align-items:end}.vr-name-line,.vr-demographic-line{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}.vr-demographic-line{grid-template-columns:repeat(4,minmax(0,1fr))}.vr-form-grid .field{min-width:0}.vr-curp-line .vr-curp-actions{margin:0}.vr-curp-line .vr-curp-actions button{white-space:normal}.vat-rapid-new #vatPatientAddressSection{max-width:760px;margin-inline:auto}.vat-rapid-new #vatPatientAddressSection .field{min-width:0}@media(max-width:720px){.vr-curp-line{grid-template-columns:1fr}.vr-demographic-line{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.vr-name-line{grid-template-columns:1fr}}
 #view.vat-rapid-new #vatPatientRegistration .field{min-width:0;margin:0 0 6px}
 #view.vat-rapid-new #vatPatientRegistration input:not([type=checkbox]),#view.vat-rapid-new #vatPatientRegistration select{min-width:0;width:100%;box-sizing:border-box;border-radius:10px;min-height:42px}
 #view.vat-rapid-new #vatPatientRegistration .vat-address-exact-order{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}
@@ -91,7 +103,7 @@ function prepareCurp(){
   if(!same(mode,context())||!draft.dataset.value||draft.dataset.value!==draftForForm()||val('pCurp'))return;
   input.value=draft.dataset.value.slice(0,16);input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();
  });complete.hidden=true;
- const host=node('div');host.className='vr-curp-actions';host.append(generate,complete,draft);input.insertAdjacentElement('afterend',host);
+ const host=node('div');host.className='vr-curp-actions';const renapo=button('Consultar RENAPO',()=>window.open('https://www.gob.mx/curp/','_blank','noopener,noreferrer'));host.append(generate,renapo,complete,draft);input.insertAdjacentElement('afterend',host);
  const update=()=>{draft.dataset.value='';draft.textContent='';complete.hidden=true};
  for(const id of ['pPat','pMat','pName','pBirth','pSex','pBirthState']){const x=$(id);x?.addEventListener('input',update);x?.addEventListener('change',update)}
  input.addEventListener('input',()=>{complete.hidden=!!val('pCurp')||!draft.dataset.value||entityCode(val('pBirthState'))==='XX'});
@@ -143,7 +155,7 @@ function prepareNew(){
  const save=$('vatSaveNewPatient');if(save&&!save.disabled)save.textContent='Guardar y seleccionar vacunas';
  const h=form.querySelector('h3');if(h)h.textContent='Registrar paciente';
  const closeBtn=Array.from(form.querySelectorAll('button')).find(b=>b.textContent.trim()==='Cerrar');if(closeBtn)closeBtn.onclick=close;
- prepareCurp();prepareNeighborhood();updateAge();$('pPat')?.focus();
+ prepareCurp();prepareNeighborhood();if(!form.querySelector('.vr-form-grid')){const grid=node('div');grid.className='vr-form-grid';const old=form.querySelector(':scope > .two');if(old){old.before(grid);for(const [cls,ids] of [['vr-curp-line',['pCurp']],['vr-name-line',['pPat','pMat','pName']],['vr-demographic-line',['pBirth','pBirthState','pSex','pRapidCoverage']]]){const line=node('div');line.className=cls;for(const id of ids){const item=field(id);if(item)line.append(item)}if(cls==='vr-curp-line'){const actions=form.querySelector('.vr-curp-actions');if(actions)line.append(actions)}grid.append(line)}}}updateAge();$('pCurp')?.focus();
 }
 async function openVaccination(p,token){
  if(!same(token,context())||!localRows(token.unit).some(x=>String(x.id)===String(p.id)))throw Error('La unidad o el paciente cambió. Vuelve a buscarlo.');
@@ -160,10 +172,21 @@ function validate(){if(!mode||!$('view')?.classList.contains('vat-rapid-new'))re
 function fields(){let v=val('pRapidCoverage');if(!mode||!same(mode,context())||!Object.hasOwn(coverage,v))return {};const d=$('vatRapidCurpDraft')?.dataset.value;return {healthCoverage:v,healthCoverageCode:coverage[v],rapidRegistration:true,...(!val('pCurp')&&d&&d===draftForForm()?{provisionalCurp:d,curpStatus:'provisional'}:{})}}
 function captureTicket(){return mode&&same(mode,context())&&$('view')?.classList.contains('vat-rapid-new')?{...mode,generation}:null}
 function afterRegistration(p,ticket){if(!ticket||ticket.generation!==generation||!same(ticket,context()))return false;try{const data=JSON.parse(localStorage.getItem('vat_v1_data')||'{}');if(!data.patients?.some(x=>String(x.id)===String(p.id)))return false}catch{return false}openVaccination(p,ticket).catch(()=>{fail('Paciente guardado. Abre su expediente desde Pacientes para registrar vacunas.');if(ticket.generation===generation&&same(ticket,context())&&$('view')?.classList.contains('vat-rapid-new'))window.patientRecord?.(p.id)});return true}
-function refresh(){css();const v=$('view');if(!v)return;if(mode&&(!$('vatRapidProductionPanel')||!same(mode,context()))){generation++;mode=null;pending=null;v.classList.remove('vat-rapid-production','vat-rapid-new','vat-rapid-expanded');$('vatRapidProductionPanel')?.remove()}
+function mobileNav(){
+ const app=$('app'),nav=$('nav'),side=app?.querySelector('.side');if(!app||!nav||!side)return;
+ const routes=[['patients','Pacientes','♙'],['vaccination','Vacunación','✚'],['inventory','Inventario','▤'],['coldChain','Red de frío','❄']];
+ const controls=[...nav.querySelectorAll('button')],find=id=>controls.find(b=>b.dataset.route===id||b.getAttribute('onclick')?.includes("'"+id+"'"));
+ const allowed=routes.filter(([id])=>find(id)&&window.VATIdentity?.allowed?.(id));if(!allowed.length){$('vatMobileNav')?.remove();return}
+ let bar=$('vatMobileNav');const state=allowed.map(([id])=>id+':'+find(id).classList.contains('active')).join('|');if(bar?.dataset.state===state)return;
+ if(!bar){bar=node('nav');bar.id='vatMobileNav';bar.setAttribute('aria-label','Accesos rápidos');app.append(bar)}bar.dataset.state=state;bar.replaceChildren();
+ for(const [id,label,icon] of allowed){const b=button(label,()=>{side.classList.remove('vat-mobile-menu-open');const target=[...nav.querySelectorAll('button')].find(x=>x.dataset.route===id||x.getAttribute('onclick')?.includes("'"+id+"'"));if(window.VATIdentity?.allowed?.(id))target?.click()});const i=node('span',icon);i.setAttribute('aria-hidden','true');b.prepend(i);if(find(id).classList.contains('active'))b.setAttribute('aria-current','page');bar.append(b)}
+ const more=button('Más',()=>{if(side.classList.toggle('vat-mobile-menu-open'))side.scrollIntoView({block:'start'});});const i=node('span','☰');i.setAttribute('aria-hidden','true');more.prepend(i);bar.append(more);
+}
+function refresh(){css();mobileNav();const v=$('view');if(!v)return;if(mode&&(!$('vatRapidProductionPanel')||!same(mode,context()))){generation++;mode=null;pending=null;v.classList.remove('vat-rapid-production','vat-rapid-new','vat-rapid-expanded');$('vatRapidProductionPanel')?.remove()}
  if(!home()||!context()||$('vatRapidEntry'))return;const b=Array.from(v.querySelectorAll('button')).find(e=>e.textContent.includes('Registrar nuevo paciente'));if(b){const e=button('⚡ Atención rápida',open);e.id='vatRapidEntry';b.insertAdjacentElement('afterend',e);b.parentElement.style.flexWrap='wrap'}}
 if(typeof module==='object'&&module.exports){module.exports={provisionalCurp,officialCurpFormat,entityCode,catalogFor,writeCatalog,parseCatalog,suggestions,resolve,colonyTemplate};return;}
 window.VATRapidProduction={validate,fields,captureTicket,afterRegistration};
 document.addEventListener('DOMContentLoaded',refresh);setInterval(refresh,400);
 window.addEventListener('vat:unit-context-changed',()=>{if(mode&&!same(mode,context()))close()});
 })();
+

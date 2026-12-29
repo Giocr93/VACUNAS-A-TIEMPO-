@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('fs');
+require('../beta/test-dom.cjs');global.JSZip=require('jszip');
+require('../release-dist/js/modules/module-111-vat-rda-model.js');require('../release-dist/js/modules/module-112-vat-rda-xlsx.js');require('../release-dist/js/modules/module-119-vat-winter-capture.js');
+const W=VATWinterCapture,M=VATRDAmodel,X=VATRDAxlsx,day='2026-12-29';
+assert.equal(W.ageGroup('FLU',{birth:'2026-06-29'},day),'6 a 59 meses');
+assert.equal(W.ageGroup('FLU',{birth:'2021-12-29'},day),'');
+assert.equal(W.ageGroup('FLU',{birth:'1966-12-29'},day),'60 y más');
+assert.equal(W.ageGroup('FLU',{birth:'1966-12-30'},day),'');
+assert.equal(W.brand({vaccine:'COVID-19',brand:'Moderna'}),'Moderna');
+const p={id:1,pat:'PATERNO',mat:'MATERNO',name:'PRUEBA',birth:'2026-10-17',sex:'Masculino',healthCoverageCode:'1'};
+const a={...p,id:2,birth:'1960-01-01'};
+const v={id:1,patientId:1,date:day,expiry:'2027-01-01',lot:'LOTE-DEMO',vaccine:'Hexavalente',dose:'Primera',unitId:'u',dosesPerVialAtApplication:1};
+assert.equal(M.thermoPlan([v],[],[],[p],day,'unit:u','u').groups[0].frascos,'1');
+assert.equal(M.thermoPlan([{...v,dosesPerVialAtApplication:undefined}],[],[],[p],day,'unit:u','u').groups[0].frascos,'Verificar');
+(async()=>{const input=fs.readFileSync('release-dist/assets/templates/rda_1a_1b_1c_06p_combinado.xlsx'),out=await X.generate(input,M.plan([v,{...v,id:2,patientId:2,vaccine:'TD'}],[p,a],day),{name:'DEMO',unitName:'DEMO'},'1a');assert.deepEqual(out.sheets,['Anexo 1A-1','Conciliación']);const zip=await JSZip.loadAsync(out.bytes);assert.equal(zip.file('xl/worksheets/sheet3.xml'),null);fs.writeFileSync('/tmp/vat-qa-1a.xlsx',out.bytes);console.log('PASS: clasificación etaria, marca, unidades físicas y descarga independiente de 1A')})().catch(e=>{console.error(e);process.exitCode=1});
