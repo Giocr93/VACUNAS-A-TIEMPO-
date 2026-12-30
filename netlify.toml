@@ -6,3 +6,7 @@
 
 [build.environment]
   NODE_VERSION = "20"
+
+# QA: only the deploy-preview context may build this branch; production guard remains intact.
+[context.deploy-preview]
+  command = "test \"$CONTEXT\" = deploy-preview && test \"$BRANCH\" = qa/correcciones-v23445 && rm -rf dist && python3 production-rapid/fetch_snapshot.py dist && python3 production-rapid/build_release.py dist && python3 production-rapid/verify_release.py dist"
