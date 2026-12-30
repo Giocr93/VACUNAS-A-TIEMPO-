@@ -26,5 +26,17 @@ data.coldChainTemperatures.push(
  {type:'fridge',unitId:'u',equipmentId:'REF-1',date:'2026-08-31',slot:'',temperature:4});
 const six=api.renderG();assert.equal((six.match(/<circle /g)||[]).length,2);assert(!six.includes('NaN'));
 if(process.env.VAT_FORMAT_RENDER_DIR){const path=require('node:path');fs.mkdirSync(process.env.VAT_FORMAT_RENDER_DIR,{recursive:true});for(const [k,html] of Object.entries({h,g,six,cn:api.renderCenso('1a'),rda:api.render06()}))fs.writeFileSync(path.join(process.env.VAT_FORMAT_RENDER_DIR,k+'.html'),html)}
+// Persistent risk edit: authorized own application only, verified storage and audit.
+window.VATWinterCapture={risks:['Diabetes mellitus'],general:'Sin factores de riesgo',unknown:'No documentado'};
+data.patients.push({id:2,birth:'1990-01-01',name:'Ficticio adulto'});
+const risk={...base,id:80,patientId:2,vaccine:'COVID-19',screening:{winterVolumeMl:0.5,winterBrand:'Moderna'}};
+data.vaccinations.push(risk,{...risk,id:81,appliedById:'b',screening:{}});
+let saved='',sync=0;
+context.confirm=()=>true;context.alert=()=>{};context.localStorage={getItem:()=>saved};
+window.save=()=>{saved=JSON.stringify(data);return true};window.VATRecordSync={captureChanges:()=>sync++};
+window.vat06SetDraft({dataset:{reportKey:'80'},value:'Diabetes mellitus'});
+assert.equal(JSON.parse(saved).vaccinations.find(x=>x.id===80).screening.covidRisk,'Diabetes mellitus');assert.equal(risk.screening.winterVolumeMl,0.5);assert.equal(risk.reportClassificationHistory.length,1);assert.equal(sync,1);
+window.vat06SetDraft({dataset:{reportKey:'81'},value:'Diabetes mellitus'});assert.equal(data.vaccinations.find(x=>x.id===81).screening.covidRisk,undefined);
 permitted=false;assert.equal(api.appRows(day,true).length,0);assert.match(api.renderH(),/no autorizada/);
 console.log('PASS: unit and vaccinator scope, history excluded, real H/G geometry, access denied without permission');
+
