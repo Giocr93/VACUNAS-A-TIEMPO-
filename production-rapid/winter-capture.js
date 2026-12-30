@@ -40,12 +40,12 @@ function make(row, f, lotId, d,auto,p,date){
  }
  const label=el.querySelector('.winter-brand'),lot=(root.data?.inventory||[]).find(l=>String(l.id)===String(lotId));const txt='Marca del lote: '+brand(lot);if(label.textContent!==txt)label.textContent=txt;
  const v=el.querySelector('.winter-volume'),r=f==='COVID'?covidDose(lot,p,date):{known:false};
- const signature=[lotId,p?.id,p?.birth,date,lot?.presentation,lot?.doseUnitMl].join('|');
+ const signature=[lotId,p?.id,p?.birth,date,lot?.brand,lot?.presentation,lot?.doseUnitMl].join('|');
  if(el.dataset.signature!==signature){v.value='';el.dataset.signature=signature}
- v.readOnly=!!r.known;
+ v.readOnly=!!r.known;v.parentElement.style.display=f==='COVID'&&lot&&!r.known?'grid':'none';
  if(r.known){v.value=r.volume??'';v.title=r.error||'Calculado por presentación y edad en la fecha de aplicación';}
  else v.title='Presentación no validada: verifica la etiqueta y captura el volumen real.';
- const message=f==='COVID'?(r.known?(r.error||('Volumen automático según '+r.product+': '+r.volume+' mL')):'Presentación no identificada: verifica la etiqueta.'):'';let status=el.querySelector('.winter-volume-status');if(!status){status=document.createElement('small');status.className='winter-volume-status';v.parentElement.append(status)}if(status.textContent!==message)status.textContent=message;
+ const message=f==='COVID'?(r.known?((r.volume!=null?'Volumen automático según '+r.product+': '+r.volume+' mL. ':'')+(r.error||'')):lot?'El lote no tiene una presentación identificada. Verifica la etiqueta y configura la marca y presentación en Inventario para calcular automáticamente en todas las capturas.':'Selecciona el lote para calcular el volumen.'):'';let status=el.querySelector('.winter-volume-status');if(!status){status=document.createElement('small');status.className='winter-volume-status';el.append(status)}if(status.textContent!==message)status.textContent=message;
  el.querySelector('.winter-primary').parentElement.style.display=auto?'none':'grid';el.querySelector('.winter-dose').parentElement.style.display=dose(d)||(f==='FLU'&&auto==='60 y más')?'none':'grid';
  el.hidden=false;
 }
