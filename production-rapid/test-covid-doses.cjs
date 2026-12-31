@@ -8,6 +8,13 @@ assert.equal(rule(mod,'2014-12-28').volume,0.5);
 assert.equal(rule(mod,'2026-06-29').volume,0.25);
 assert.ok(rule(mod,'2026-06-30').error);
 assert.equal(rule(pf,'2014-12-29').volume,0.3);
+const xfg={brand:'Pfizer',presentation:'Comirnaty XFG (12 años y más)'};
+assert.equal(rule(xfg,'2014-12-29').volume,0.3);assert.ok(rule(xfg,'2014-12-30').error);
+const ped={brand:'Pfizer',presentation:'Comirnaty original/XBB.1.5 pediátrica naranja 10 mcg/0.2 mL (revisión de vigencia)'};
+assert.equal(rule(ped,'2017-01-01').volume,0.2);assert.ok(rule(ped,'2017-01-01').error);
+assert.ok(rule({brand:'Moderna',presentation:'Frasco multidosis'},'2014-12-29').error);
+for(const [d,want] of [['1ª dosis','1'],['1ra dosis','1'],['2ª dosis','2'],['Primera dosis COVID','1'],['Refuerzo','A'],['R','A']])assert.equal(W.selectedDose(d,''),want);
+
 assert.ok(rule(pf,'2014-12-30').error);
 assert.ok(rule(mod,'2014-02-30').error);
 assert.ok(rule(mod,'2014-12-29','2026-02-30').error);

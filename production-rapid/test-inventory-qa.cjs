@@ -12,3 +12,8 @@ fields.iLot.value='ANTERIOR';fields.iPresentation.value='Spikevax LP.8.1 (unidad
 data.openVials=[{inventoryId:1,status:'open',remaining:2}];sandbox.prompt=()=>{throw Error('Do not prompt or change units with an open vial')};sandbox.vatInventorySave(1);assert.equal(data.inventory[0].qty,40);assert.equal(data.inventory[0].doseUnitMl,undefined);assert.match(fields.iMsg.textContent,/frascos abiertos/);
 data.openVials[0].status='discarded';sandbox.prompt=()=>null;sandbox.vatInventorySave(1);assert.equal(data.inventory[0].qty,40);assert.equal(data.inventory[0].doseUnitMl,undefined);
 sandbox.prompt=()=> '74';sandbox.vatInventorySave(1);assert.equal(data.inventory[0].qty,74);assert.equal(data.inventory[0].doseUnitMl,0.25);assert.match(data.inventoryAudit.at(-1).action,/Reconciliación física/);console.log('PASS: legacy stock reconciliation explicit physical count, no conversion, open-vial guard and cancellation');
+data.inventory.push({id:77,vaccine:'BCG',lot:'AGOTADO',qty:0,active:true},{id:78,vaccine:'BCG',lot:'ARCHIVADO',qty:8,active:false});
+assert.ok(!sandbox.VATInventoryStockRows(false).some(x=>x.id===77||x.id===78));
+assert.ok(sandbox.VATInventoryStockRows(true).some(x=>x.id===77));
+assert.ok(sandbox.VATInventoryStockRows(true).some(x=>x.id===78));
+assert.ok(data.inventory.some(x=>x.id===77));console.log('PASS: lotes agotados y archivados en historial, sin borrar registros.');

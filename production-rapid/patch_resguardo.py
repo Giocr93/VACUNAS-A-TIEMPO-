@@ -19,7 +19,7 @@ def patch(out):
  with ZipFile(target,'w',ZIP_DEFLATED) as z:
   for p,v in files.items():z.writestr(p,v)
  p=out/'js/modules/module-112-vat-rda-xlsx.js';s=p.read_text()
- s=s.replace('root.VATRDAxlsx={generate,','root.VATRDAxlsx={resguardoPlan,generateResguardo,generate,',1)
+ s=s.replace('root.VATRDAxlsx={generate,','root.VATRDAxlsx={resguardoPlan,currentResguardo,generateResguardo,generate,',1)
  s=s.replace('root.VATRDAxlsx={',(DIR/'resguardo.js').read_text()+'\nroot.VATRDAxlsx={',1)
  s=s.replace('injectPackage();const b=','injectPackage();injectResguardo();const b=',1)
  s=s.replace("g=sc.winterPrimary||'',groups=sc.winterRiskGroups||[],d=winterDose(v)","g=sc.winterPrimary||((a?.months>=6&&a?.months<60&&f==='FLU')?'6 a 59 meses':a?.years>=60?'60 y más':''),groups=sc.winterRiskGroups||[],d=winterDose(v)",1)
