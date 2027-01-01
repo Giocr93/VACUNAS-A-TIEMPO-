@@ -18,7 +18,8 @@ from patch_rda_layout import TEMPLATE as RDA_TEMPLATE
 changed.add(RDA_TEMPLATE)
 from patch_clinical_safety import MODULES
 changed.update('js/modules/'+m for m in MODULES)
-added={'js/modules/'+DAILY_NEW,'Vacunas_a_Tiempo.html','js/modules/module-107-vat-rapid-production.js','js/modules/module-118-vat-national-access.js'}
+from patch_printing import NEW as PRINT_NEW,UI as PRINT_UI
+added={'js/modules/'+PRINT_NEW,'js/modules/'+PRINT_UI,'js/modules/'+DAILY_NEW,'Vacunas_a_Tiempo.html','js/modules/module-107-vat-rapid-production.js','js/modules/module-118-vat-national-access.js'}
 from patch_history import MODULES as HISTORY_MODULES
 added.update("js/modules/"+m for m in HISTORY_MODULES)
 from patch_formats import MODULES as FORMAT_MODULES,CHANGED as FORMAT_CHANGED
@@ -61,19 +62,19 @@ for p,h in manifest.items():
 html=(out/'index.html').read_text()
 for alias in ('Vacunas_a_Tiempo.html','vacunas_a_tiempo.html'):
     assert (out/alias).read_text()==html
-assert html.count('module-57-vat-v193151-curp-provisional.js?v=2.3.4.51')==1
+assert html.count('module-57-vat-v193151-curp-provisional.js?v=2.3.4.52')==1
 assert "classList.contains('vat-rapid-new'))return ''" in (out/'js/modules/module-57-vat-v193151-curp-provisional.js').read_text()
-assert html.count('module-107-vat-rapid-production.js?v=2.3.4.51')==1
-for m in (*HISTORY_MODULES,*FORMAT_MODULES,*FORMAT_CHANGED,*CARTILLA_CHANGED,*CENSUS_MODULES,*CENSUS_CHANGED,"module-118-vat-national-access.js",PALOTEO_MODULE,DAILY_NEW,*DAILY_CHANGED):
-    assert html.count(m+"?v=2.3.4.51")==1
-    assert m+"?v=2.3.4.51" in (out/"service-worker.js").read_text()
-assert html.count('module-85-vat-v232-flow-audit-fixes.js?v=2.3.4.51')==1
-assert 'module-85-vat-v232-flow-audit-fixes.js?v=2.3.4.51' in (out/'service-worker.js').read_text()
-assert "service-worker.js?v=2.3.4.51" in html
+assert html.count('module-107-vat-rapid-production.js?v=2.3.4.52')==1
+for m in (*HISTORY_MODULES,*FORMAT_MODULES,*FORMAT_CHANGED,*CARTILLA_CHANGED,*CENSUS_MODULES,*CENSUS_CHANGED,"module-118-vat-national-access.js",PALOTEO_MODULE,DAILY_NEW,PRINT_NEW,PRINT_UI,*DAILY_CHANGED):
+    assert html.count(m+"?v=2.3.4.52")==1
+    assert m+"?v=2.3.4.52" in (out/"service-worker.js").read_text()
+assert html.count('module-85-vat-v232-flow-audit-fixes.js?v=2.3.4.52')==1
+assert 'module-85-vat-v232-flow-audit-fixes.js?v=2.3.4.52' in (out/'service-worker.js').read_text()
+assert "service-worker.js?v=2.3.4.52" in html
 assert "vatDemoEnter" not in html and "beta-demo-data.js" not in html
-assert "const CACHE_NAME='vat-v2.3.4.51'" in (out/'service-worker.js').read_text()
-assert "const VERSION='2.3.4.51'" in (out/'js/modules/module-100-vat-v2349-core-recovery.js').read_text()
-assert json.loads((out/'version.json').read_text())['version']=='2.3.4.51'
+assert "const CACHE_NAME='vat-v2.3.4.52'" in (out/'service-worker.js').read_text()
+assert "const VERSION='2.3.4.52'" in (out/'js/modules/module-100-vat-v2349-core-recovery.js').read_text()
+assert json.loads((out/'version.json').read_text())['version']=='2.3.4.52'
 print('PASS: pinned assets, unchanged auth/cloud/sync; allowlisted clinical modules, consistent version and entry URLs, no demo files.')
 
 
