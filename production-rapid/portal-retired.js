@@ -13,7 +13,7 @@ function scope(){
  return c?.ready?.()&&u?.id&&unit&&String(c.identityUnit?.(u)||'')===unit?unit:'';
 }
 function checksum(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36).toUpperCase()}
-function localQR(id){const unit=scope();if(!unit||id==null)return '';const p=root.VAT?.getPatientById?.(id);if(!p||p._globalReference||p._globalHistoryReference)return '';const base=['VAT3',encodeURIComponent(unit),encodeURIComponent(String(p.id))].join('|');return base+'|'+checksum(base)}
+function localQR(id){const unit=scope();if(!unit||id==null)return '';const p=patient(id);if(!p)return '';const base=['VAT3',encodeURIComponent(unit),encodeURIComponent(String(p.id))].join('|');return base+'|'+checksum(base)}
 const INVITATION='Vacunas a Tiempo Familias: abre '+FAMILY_URL+' , inicia sesión o crea una cuenta, agrega al integrante y solicita vincular su cartilla con la unidad de salud. No compartas contraseñas ni datos personales por este medio.';
 let panel=null,selected=null,timer=0;
 function key(){const unit=scope(),u=root.VATIdentity?.current?.();return unit&&u?.id?unit+'|'+u.id:''}
@@ -86,3 +86,4 @@ root.VATFamilyPortal={version:'family-center',show:openStaff,openLanding:open,op
 root.addEventListener?.('pagehide',close);root.addEventListener?.('offline',close);
 if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(typeof window==='undefined'?globalThis:window);
+

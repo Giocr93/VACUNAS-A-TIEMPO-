@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {localPatient,sortPatients,featureAllowed}=require('./daily-navigation.js');
+const p=[{id:'a',pat:'Zúñiga',name:'Ana',unitId:'u'},{id:'b',pat:'Álvarez',name:'Luis',curp:'TEST',unitId:'u'},{id:'c',pat:'Álvarez',unitId:'v'},{id:'d',pat:'Álvarez',_globalReference:true}];
+assert.deepEqual(sortPatients(p,'u').map(p=>p.id),['b','a']);
+assert.deepEqual(sortPatients(p,'u','alvarez luis').map(p=>p.id),['b']);
+assert.deepEqual(sortPatients(p,'u','test','a').map(p=>p.id),['b','a']);
+assert(!localPatient(p[2],'u'));assert(!localPatient(p[3],'u'));
+assert(!featureAllowed('smartCapture',false,{}));assert(!featureAllowed('cardReader',false,{}));assert(featureAllowed('smartCapture',true,{}));assert(featureAllowed('smartCapture',false,{smartCapture:true}));assert(!featureAllowed('qrCenter',false,{qrCenter:false}));assert(featureAllowed('patients',false,{}));
+const dist=process.argv[2]||'release-dist',read=f=>fs.readFileSync(dist+'/js/modules/'+f,'utf8');
+const core=read('module-01.js'),hub=read('module-22-vat-v1916-module-reorganization.js');
+assert(core.includes("value.startsWith('VAT-PATIENT|')"));assert(core.indexOf('id="vatQrRead"')<core.indexOf('id="vatQrGenerate"'));assert(!hub.includes("qrCenter:'patients'"));assert(read('module-02-vat-v165-script.js').includes('VATDailyNavigation.filterVaccination()'));
+assert(read('module-107-vat-rapid-production.js').includes("['qrCenter','Leer QR'"));assert(read('module-107-vat-rapid-production.js').includes("['vaccinatedToday','Vacunados hoy'"));
+console.log('PASS: patient filtering, stable selection, unit restrictions, module availability defaults, QR order and mobile navigation');
