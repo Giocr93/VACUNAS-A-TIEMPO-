@@ -11,6 +11,15 @@ def patch(out):
  new=r'const parse=(s,part="formato")=>{const clean=String(s).replace(/^\uFEFF/,"").replace(/^<\?xml[^?]*\?>\s*/i,"");const d=new DOMParser().parseFromString(clean,"application/xml");if(d.documentElement?.localName==="parsererror"||d.getElementsByTagName("parsererror").length)throw Error("XML de plantilla inválido ("+part+")");return d}'
  assert old in s
  s=s.replace(old,new).replace('parse(await z.file(p).async("string"))','parse(await z.file(p).async("string"),p)').replace("parse(await z.file(p).async('string'))","parse(await z.file(p).async('string'),p)")
+ # Residential geographic keys: one character per actual white cell; never infer AGEB from the unit.
+ geo=Path(__file__).with_name('rda-residence.js').read_text()
+ s=s.replace('function patientPage(doc,g,items,offset,user,restyle){',geo+'\nfunction patientPage(doc,g,items,offset,user,restyle){',1)
+ a=s.index('  if(p.addressState)cell(');b=s.index('  if(a&&M.dates(',a)
+ s=s[:a]+"""  const residence=rdaResidence(p,user),geo=residence.codes,names=residence.names;
+  names.forEach((name,i)=>{if(name){const ref=(a?"T":"S")+(r+i);cell(ref,name);restyle(cells.get(ref),"geo")}});
+  geo.forEach((code,i)=>{for(let j=0;j<code.length;j++){const ref=M.col(M.colNum(a?"P":"O")+j)+(r+i);cell(ref,code[j],{skipMerged:true});restyle(cells.get(ref),"geo")}});
+"""+s[b:]
+ s=s.replace('root.VATRDAxlsx={printSource,','root.VATRDAxlsx={printSource,') # export added below
  # Preserve a single alignment node in cloned styles, including the Node test DOM.
  s=s.replace('let a=one(copy,S,"alignment");if(!a)', 'let a=Array.from(copy.children).find(e=>String(e.localName||e.local||"")==="alignment");if(!a)')
  # Source 06-P logos have a zero-sized anchor; restore the actual embedded asset in the header.
@@ -18,7 +27,7 @@ def patch(out):
  # User and scope match existing download functions. No external rendering.
  idx=s.index('root.VATRDAxlsx={')
  s=s[:idx]+Path(__file__).with_name('print-source.js').read_text()+'\n'+s[idx:]
- s=s.replace('root.VATRDAxlsx={resguardoPlan,','root.VATRDAxlsx={printSource,buildPrintWorkbook,resguardoPlan,')
+ s=s.replace('root.VATRDAxlsx={resguardoPlan,','root.VATRDAxlsx={rdaResidence,printSource,buildPrintWorkbook,resguardoPlan,')
  f.write_text(s)
  f=p/'module-61-vat-v193155-official-formats-final.js';s=f.read_text()
  s=s.replace("if(!['h','g'].includes(window.VAT_CURRENT_FORMAT)){alert('Para el RDA, descarga el Excel generado y revisa la conciliación; la vista preliminar no está habilitada para impresión oficial.');return}","if(!['h','g'].includes(window.VAT_CURRENT_FORMAT)){window.VATPrintWorkflow?.print(savePdf);return}")
