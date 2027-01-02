@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const dist=process.argv[2]||'release-dist',day='2026-12-07';
-const actor={id:'a',unitId:'u',email:'a@example.invalid',name:'Profesional ficticio'};
+const actor={id:'a',unitId:'u',email:'a@example.invalid',name:'Profesional ficticio',stateName:'Veracruz',jurisdictionName:'JSVIII',localityName:'Localidad ficticia',unitName:'Unidad ficticia'};
 let permitted=true;
 const fields={vatFormatDate:{value:day},vatFormatMonth:{value:'2026-12'},vatFormatFridge:{value:'REF-1'},vatFormatThermoContext:{value:'unit:u'},vat55css:{},app:{classList:{contains:()=>false}}};
 const base={patientId:1,date:day,vaccine:'BCG',dose:'Única',recordType:'current',unitId:'u',appliedById:'a'};
@@ -25,7 +25,14 @@ data.coldChainTemperatures.push(
  {type:'fridge',unitId:'other',equipmentId:'REF-1',date:'2026-08-31',slot:'16:00',temperature:4},
  {type:'fridge',unitId:'u',equipmentId:'REF-1',date:'2026-08-31',slot:'',temperature:4});
 const six=api.renderG();assert.equal((six.match(/<circle /g)||[]).length,2);assert(!six.includes('NaN'));
-if(process.env.VAT_FORMAT_RENDER_DIR){const path=require('node:path');fs.mkdirSync(process.env.VAT_FORMAT_RENDER_DIR,{recursive:true});for(const [k,html] of Object.entries({h,g,six,cn:api.renderCenso('1a'),rda:api.render06()}))fs.writeFileSync(path.join(process.env.VAT_FORMAT_RENDER_DIR,k+'.html'),html)}
+const ranges=html=>{const found=[...html.matchAll(/data-week="(\d)" data-limit="(from|to)"[^>]*>(\d+)<\/text>/g)],result=[];for(const [,w,k,n] of found)(result[Number(w)-1]||=([]))[k==='from'?0:1]=Number(n);return result};
+assert.deepEqual(ranges(six),[[1,2],[3,9],[10,16],[17,23],[24,30],[31,31]]);
+fields.vatFormatMonth.value='2027-01';const jan=api.renderG();assert.deepEqual(ranges(jan),[[1,3],[4,10],[11,17],[18,24],[25,31]]);
+assert.match(jan,/text-anchor="middle" xml:space="preserve"><tspan fill="#111">ENTIDAD: <\/tspan><tspan fill="#0057b8" font-weight="700">Veracruz<\/tspan>/);
+for(const [ym,days] of [['2027-02',28],['2028-02',29],['2027-04',30]]){fields.vatFormatMonth.value=ym;const weeks=ranges(api.renderG());assert.equal(weeks[0][0],1);assert.equal(weeks.at(-1)[1],days);assert(weeks.every((w,i)=>i===0||w[0]===weeks[i-1][1]+1));}
+fields.vatFormatMonth.value='2027-01';
+
+if(process.env.VAT_FORMAT_RENDER_DIR){const path=require('node:path');fs.mkdirSync(process.env.VAT_FORMAT_RENDER_DIR,{recursive:true});for(const [k,html] of Object.entries({h,g,six,jan,cn:api.renderCenso('1a'),rda:api.render06()}))fs.writeFileSync(path.join(process.env.VAT_FORMAT_RENDER_DIR,k+'.html'),html)}
 // Persistent risk edit: authorized own application only, verified storage and audit.
 window.VATWinterCapture={risks:['Diabetes mellitus'],general:'Sin factores de riesgo',unknown:'No documentado'};
 data.patients.push({id:2,birth:'1990-01-01',name:'Ficticio adulto'});

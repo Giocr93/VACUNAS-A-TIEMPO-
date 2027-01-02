@@ -22,6 +22,18 @@ def patch(out):
  # Require actual equipment attribution. Do not assign unattributed readings to the selected fridge.
  s=s.replace("String(r.equipmentId||refrigerators()[0]?.id)","String(r.equipmentId||'')")
  s=once(s,"if(temperature(r)==null)continue;const slotIndex=[0,240,480,720,960,1200].map((x,i)=>[Math.abs(mins-x),i]).sort((a,b)=>a[0]-b[0])[0][1],stamp=", "if(temperature(r)==null||r.maintenanceRecovery)continue;const slotIndex=[0,240,480,720,960,1200].indexOf(mins);if(slotIndex<0)continue;const stamp=")
+ # Calendar weeks start Monday; clip first and last week to the selected month.
+ s=once(s,"function gEval(fid,ym){", """function gWeekRanges(dates,offset){const weeks=Array(6).fill(null);dates.forEach((d,i)=>{const w=Math.floor((offset+i)/7),day=Number(d.slice(8));if(!weeks[w])weeks[w]={from:day,to:day};else weeks[w].to=day});return weeks}
+function gHeaderLine(y,fields){
+ const total=fields.map(([label,value])=>label+' '+value).join('   '),size=Math.min(22,Math.floor(2170/Math.max(1,total.length*.58)));
+ return '<text x="1214" y="'+y+'" font-family="Arial, sans-serif" font-size="'+size+'" text-anchor="middle" xml:space="preserve">'+fields.map(([label,val])=>'<tspan fill="#111">'+esc(label)+' </tspan><tspan fill="#0057b8" font-weight="700">'+esc(val)+'</tspan>').join('<tspan fill="#111">   </tspan>')+'</text>'
+}
+function gEval(fid,ym){""")
+ a="""svg+='<rect x="86" y="276" width="2255" height="94" fill="#fff"/>'+blackText(90,306,'ENTIDAD: '+field('stateName')+'   JURISDICCIÓN: '+field('jurisdictionName')+'   LOCALIDAD: '+field('localityName'),19,'start')+blackText(90,340,'UNIDAD: '+field('unitName')+'   REFRIGERADOR: '+(fr?.name||'')+'   MES: '+monthNameEs(mm)+'   AÑO: '+yy,19,'start');"""
+ b="""svg+='<rect x="86" y="276" width="2255" height="94" fill="#fff"/>'+gHeaderLine(306,[['ENTIDAD:',field('stateName')],['JURISDICCIÓN:',field('jurisdictionName')],['LOCALIDAD:',field('localityName')]])+gHeaderLine(340,[['UNIDAD:',field('unitName')],['REFRIGERADOR:',fr?.name||''],['MES:',monthNameEs(mm)],['AÑO:',String(yy)]]);
+ const ranges=gWeekRanges(dates,offset),lines=[[667,696],[1029,1057],[1405,1434],[1782,1810],[2158,2187],[2535,2563]];
+ ranges.forEach((r,w)=>{if(!r)return;svg+=blueText(157,lines[w][0]-4,r.from,23,'middle','font-weight="700" data-week="'+(w+1)+'" data-limit="from"')+blueText(157,lines[w][1]-4,r.to,23,'middle','font-weight="700" data-week="'+(w+1)+'" data-limit="to"')});"""
+ s=once(s,a,b)
  # Add shared workbook selection data; source scope matches printed reports.
  s=once(s,'window.VATOfficialFinal={version:VERSION,', '''function coldWorkbookPlan(kind){
  if(!reportAllowed())throw Error('Unidad o sesión no autorizada.');
@@ -43,9 +55,9 @@ def patch(out):
   }points.push(...slots.values());
  }
  const ev=gEval(fid,month);if(ev.unclassified)issues.push('Días sin categoría exacta: '+ev.unclassified);
- return {kind,month,meta,fridge:fr.name||String(fid),dates,offset,points,ev,issues};
+ return {kind,month,meta,fridge:fr.name||String(fid),dates,offset,weeks:gWeekRanges(dates,offset),points,ev,issues};
 }
-window.VATOfficialFinal={version:VERSION,coldWorkbookPlan,''')
+window.VATOfficialFinal={version:VERSION,gWeekRanges,coldWorkbookPlan,''')
  s=once(s,"return (ev.unclassified?","const graphIssues=fr?coldWorkbookPlan('g').issues:[];return (graphIssues.length?'<div class=\"notice no-print\">Revisar lecturas: '+esc([...new Set(graphIssues)].slice(0,8).join(' · '))+'</div>':'')+(ev.unclassified?")
  p.write_text(s)
  p=out/XLSX;s=p.read_text().replace('Conciliación BETA','Conciliación').replace('RDA_BETA_','RDA_');extra=Path(__file__).with_name('cold-xlsx.js').read_text()
