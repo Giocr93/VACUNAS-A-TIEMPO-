@@ -4,6 +4,7 @@ const proto=Object.getPrototypeOf(new DOMParser().parseFromString('<a/>'));
 Object.defineProperties(proto,{localName:{get(){return this.local}},firstElementChild:{get(){return this.children[0]}}});
 proto.getElementsByTagNameNS=function(ns,n){return this.children.flatMap(c=>[...((ns==='*'||c.ns===ns)&&c.local===n?[c]:[]),...c.getElementsByTagNameNS(ns,n)])};
 proto.getAttributeNS=function(ns,n){return this.getAttribute('r:'+n)||this.getAttribute(n)};
+const OriginalParser=global.DOMParser;global.DOMParser=class extends OriginalParser{parseFromString(s,...args){assert(!/^\uFEFF|^<\?xml/.test(s),'BOM/declaration not normalized');return super.parseFromString(s,...args)}};
 global.JSZip=require('jszip');
 const dist=process.argv[2]||'release-dist',dir=path.resolve(dist);
 require(dir+'/js/modules/module-111-vat-rda-model.js');require(dir+'/js/modules/module-112-vat-rda-xlsx.js');require(dir+'/js/modules/module-121-vat-workbook-print.js');
